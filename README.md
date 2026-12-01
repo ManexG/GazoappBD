@@ -1,9 +1,11 @@
 # GazoSmart ⛽
 
 **Comparador inteligente de precios, atención y tiempos de espera en gasolineras.**
-Proyecto Integrador – Etapa 1 · Aplicación Android con datos locales.
+Proyecto Integrador – Etapa 1 · Aplicación Android con base de datos local (SQLite + Room).
 
-> ⚠️ **Aviso:** en esta etapa todos los datos son **ficticios o capturados manualmente** con fines académicos. Ningún precio, calificación o nivel de saturación es oficial, verificado ni en tiempo real. Los datos viven en memoria y **se pierden al cerrar la app**.
+> ⚠️ **Aviso:** en esta etapa todos los datos son **ficticios o capturados manualmente** con fines académicos. Ningún precio, calificación o nivel de saturación es oficial, verificado ni en tiempo real. Los datos se guardan **solo en el dispositivo**, en una base de datos SQLite.
+
+> 🚧 **Estado:** la persistencia con Room está planeada ([Fase 7 del plan](PLAN_DE_TRABAJO.md)). El código actual todavía usa arreglos en memoria, por lo que los datos se pierden al cerrar la app.
 
 ---
 
@@ -47,12 +49,12 @@ Se necesitan 20 L de gasolina regular y hay tres estaciones ficticias:
 
 ## 2. Objetivos
 
-**General:** desarrollar una app móvil para el público en general que permita registrar y consultar estaciones de servicio, comparar precios, evaluar la atención, registrar saturación y calcular el costo estimado de abastecimiento y desplazamiento, usando Kotlin, Jetpack Compose y arreglos de objetos.
+**General:** desarrollar una app móvil para el público en general que permita registrar y consultar estaciones de servicio, comparar precios, evaluar la atención, registrar saturación y calcular el costo estimado de abastecimiento y desplazamiento, usando Kotlin, Jetpack Compose y una base de datos SQLite gestionada con Room.
 
 **Específicos:**
 
 1. Modelar las entidades del problema con clases y objetos Kotlin.
-2. Implementar un CRUD completo de estaciones con arreglos de capacidad fija.
+2. Implementar un CRUD completo y persistente de estaciones con Room sobre SQLite.
 3. Construir pantallas y navegación con Jetpack Compose y Material 3.
 4. Aplicar validaciones y reglas de negocio coherentes.
 5. Calcular precios mínimos, máximos y promedios por combustible.
@@ -66,7 +68,7 @@ Se necesitan 20 L de gasolina regular y hay tres estaciones ficticias:
 | Incluido | No incluido |
 |---|---|
 | Funcionamiento sin conexión | Internet y APIs |
-| Registros locales en memoria (arreglos) | Bases de datos |
+| Persistencia local con SQLite + Room | Bases de datos remotas o en la nube |
 | CRUD de estaciones y algoritmos reales | GPS y mapas |
 | Datos de prueba | Autenticación y sincronización |
 
@@ -81,17 +83,19 @@ La estructura de clases está pensada para facilitar su integración en etapas p
 | Plataforma | Android (`minSdk 24`, `targetSdk 37`) |
 | Build | Gradle (Kotlin DSL) |
 | Pruebas | JUnit, Compose UI Test |
-| Almacenamiento | Arreglos de objetos en memoria |
-| Dependencias externas | Ninguna adicional |
+| Almacenamiento | SQLite local mediante Room 3 (`androidx.room3`) |
+| Procesamiento de anotaciones | KSP |
+| Asincronía y estado | Corrutinas, `Flow` y `ViewModel` |
+| Dependencias adicionales | Room, driver SQLite de AndroidX y Lifecycle ViewModel/Runtime Compose |
 
 ## 5. Funcionalidades
 
 | Código | Funcionalidad | Resumen |
 |---|---|---|
-| RF-01 | Registro de estaciones | Formulario validado, ID único automático, bloqueo al agotar capacidad |
+| RF-01 | Registro de estaciones | Formulario validado, ID único autogenerado, guardado en la base de datos |
 | RF-02 | Catálogo y detalle | `LazyColumn` con `Card`; indica "Sin evaluaciones" / "Sin reporte reciente" |
-| RF-03 | Modificación | Edita el mismo objeto sin duplicar ni cambiar su ID |
-| RF-04 | Eliminación | `AlertDialog` de confirmación; elimina también evaluaciones y reportes asociados |
+| RF-03 | Modificación | Actualiza el mismo registro sin duplicar ni cambiar su ID |
+| RF-04 | Eliminación | `AlertDialog` de confirmación; elimina en cascada evaluaciones, reportes, cargas y registros de precio asociados |
 | RF-05 | Búsqueda y filtros | Por nombre o municipio (sin distinguir mayúsculas); por combustible, estado y saturación |
 | RF-06 | Precios y rankings | Mínimos, máximos y promedios de regular, premium y diésel; muestra empates; excluye inactivas y precios ausentes |
 | RF-07 | Evaluaciones | Atención, limpieza y rapidez de 1 a 5; promedio por evaluación y general |
@@ -122,11 +126,20 @@ Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Ca
 
 ## 7. Modelo de información
 
+Cada clase del modelo es una entidad de Room (`@Entity`) y se almacena en su propia tabla.
+
+```
+Gasolinera 1 ──< N Evaluacion
+           1 ──< N ReporteSaturacion
+           1 ──< N CargaCombustible
+           1 ──< N RegistroPrecio
+```
+
 ### Gasolinera
 
 | Campo | Tipo | Regla |
 |---|---|---|
-| `id` | `Int` | Único, asignado automáticamente |
+| `id` | `Int` | Llave primaria autogenerada |
 | `nombre` | `String` | Obligatorio |
 | `marca` | `String` | Opcional |
 | `direccion` | `String` | Obligatorio |
@@ -151,7 +164,9 @@ Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Ca
 
 `id`, `gasolineraId`, `tipoCombustible`, `precio` (> 0), `fecha`. Se genera al dar de alta una estación o al modificar uno de sus precios.
 
-> Evaluaciones, reportes, cargas y registros de precio se vinculan al **ID estable** de la gasolinera, nunca a su posición en el arreglo. Cada entidad tiene su propio arreglo.
+> Evaluaciones, reportes, cargas y registros de precio se vinculan al **ID estable** de la gasolinera mediante una llave foránea (`gasolineraId`) con eliminación en cascada.
+
+**Tipos en la base de datos:** todas las entidades usan un `id` autogenerado como llave primaria; las fechas se guardan como `Long` mediante un convertidor, los `enum` como texto y los precios ausentes como `NULL`. Los valores calculados (`costoTotal`, calificación, nivel de saturación) no se almacenan.
 
 ## 8. Fórmulas y algoritmos
 
@@ -171,8 +186,8 @@ Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Ca
 
 ## 9. Reglas de negocio
 
-1. Capacidad inicial de **30 gasolineras**; las capacidades de evaluaciones y saturación se definen y justifican por el equipo.
-2. Los IDs son únicos y **no se reutilizan** durante la ejecución, aunque se eliminen registros.
+1. No hay una capacidad fija de registros; el límite lo impone el almacenamiento del dispositivo.
+2. Los IDs son únicos y **no se reutilizan**, aunque se eliminen registros o se reinicie la app.
 3. Nombre, dirección y municipio son obligatorios; al menos un combustible con precio válido.
 4. No se aceptan precios, litros ni rendimiento ≤ 0; distancias y esperas no pueden ser negativas.
 5. Solo se comparan estaciones **activas** que ofrecen el combustible seleccionado.
@@ -181,23 +196,31 @@ Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Ca
 8. Los empates de precio o calificación se muestran correctamente.
 9. Cada reporte de saturación indica cuándo se capturó; uno antiguo no representa el estado actual.
 10. La app distingue entre datos ficticios, observaciones del usuario y resultados calculados.
-11. Se manejan arreglos vacíos o llenos, campos inválidos y ausencia de resultados sin cierres inesperados.
-12. Los datos se guardan solo en memoria; la app no promete conservación permanente.
+11. Se manejan tablas vacías, errores de escritura, campos inválidos y ausencia de resultados sin cierres inesperados.
+12. Los datos se guardan localmente y se conservan entre ejecuciones; no hay sincronización propia ni garantía de respaldo, y borrar los datos de la app los elimina.
+13. Los datos de prueba se cargan una sola vez, al crear la base de datos.
 
 ## 10. Arquitectura y estructura del proyecto
 
-Se separan **modelos**, **lógica de cálculo** y **componentes de interfaz**, evitando concentrar la lógica en un solo composable. Los cambios en los arreglos se exponen como estado observable para que la UI nunca quede desactualizada.
+Se separan **modelos**, **acceso a datos**, **lógica de cálculo** y **componentes de interfaz**, evitando concentrar la lógica en un solo composable. Las consultas de Room se exponen como `Flow` y el `ViewModel` las convierte en estado observable para que la UI nunca quede desactualizada. Las operaciones de base de datos no se ejecutan en el hilo principal.
+
+```
+UI (Compose) → GazoViewModel → GazoRepository → DAOs de Room → SQLite
+```
 
 ```
 app/src/main/java/com/example/gazoapp/
-├── model/        Gasolinera, Evaluacion, ReporteSaturacion, CargaCombustible,
-│                 RegistroPrecio, enums
-├── data/         Arreglos de capacidad fija, repositorio, datos de prueba
+├── model/        Entidades de Room: Gasolinera, Evaluacion, ReporteSaturacion,
+│                 CargaCombustible, RegistroPrecio; enums
+├── data/         Repositorio y datos de prueba
+│   └── local/        Base de datos, DAOs y convertidores
 ├── logic/        Validaciones, estadísticas, costos, recomendador
 ├── ui/
 │   ├── theme/        Color, Type, Theme
 │   ├── components/   Tarjetas, diálogos, campos reutilizables
-│   └── screens/      Pantallas de la app
+│   ├── screens/      Pantallas de la app
+│   └── GazoViewModel
+├── GazoApplication.kt
 └── MainActivity.kt
 ```
 
@@ -211,7 +234,7 @@ app/src/main/java/com/example/gazoapp/
 | 2 | Rechazar campos obligatorios vacíos |
 | 3 | Rechazar precios negativos o cero |
 | 4 | Modificar una estación sin duplicarla |
-| 5 | Eliminar con confirmación y mantener el arreglo consistente |
+| 5 | Eliminar con confirmación y verificar la eliminación en cascada |
 | 6 | Buscar por nombre ignorando mayúsculas |
 | 7 | Calcular mínimo, máximo y promedio con valores conocidos |
 | 8 | Mostrar correctamente un empate de precio mínimo |
@@ -222,8 +245,9 @@ app/src/main/java/com/example/gazoapp/
 | 13 | Comparar dos estaciones considerando desvío y rendimiento |
 | 14 | Rechazar rendimiento igual a cero |
 | 15 | Manejar estación inactiva y combustible no disponible |
-| 16 | Manejar arreglo vacío y capacidad agotada |
+| 16 | Manejar la base de datos vacía |
 | 17 | Solicitar recomendación de atención o espera sin datos suficientes |
+| 18 | Cerrar y reabrir la app: los cambios se conservan y los datos de prueba no se duplican |
 
 ## 12. Reto de innovación
 
@@ -263,11 +287,17 @@ Para correr las pruebas unitarias:
 ./gradlew test
 ```
 
+Para correr las pruebas instrumentadas (incluidas las de base de datos), con un emulador o dispositivo conectado:
+
+```bash
+./gradlew connectedAndroidTest
+```
+
 ## 14. Entregables
 
 - [ ] Proyecto completo de Android Studio con código compilable
 - [ ] APK de depuración instalable y funcional
-- [ ] Documento breve de diseño (problema social, clases, reglas de negocio, navegación)
+- [ ] Documento breve de diseño (problema social, clases, esquema de la base de datos, reglas de negocio, navegación)
 - [ ] Explicación de algoritmos (mínimos, máximos, promedios, costos, recomendaciones)
 - [ ] Evidencia de pruebas con entradas y resultados esperados/obtenidos
 - [ ] Capturas de las pantallas principales

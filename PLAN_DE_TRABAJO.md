@@ -1,20 +1,19 @@
 # GazoSmart – Plan de trabajo (Proyecto Integrador, Etapa 1)
 
-Estado de partida: paquetes creados y modelo de datos inicial implementado (`model/`, `data/ArregloFijo`). Kotlin + Compose + Material3, minSdk 24. Sin dependencias extra.
+Estado actual: Fases 1–6 implementadas con almacenamiento en memoria (`data/ArregloFijo`). **Siguiente paso: Fase 7**, que sustituye los arreglos por una base de datos SQLite local con Room. Kotlin + Compose + Material3, minSdk 24.
 
 ## Decisiones de arquitectura (fijadas)
 
-- **Sin dependencias externas.** Navegación con `ModalNavigationDrawer` + un `enum class Pantalla` y `mutableStateOf` (suficiente para las pantallas previstas); evita `navigation-compose`.
-- **Estado:** un `GazoViewModel` (o clase `Repositorio`) que concentre los arreglos de cada entidad.
-- **Arreglos de capacidad fija:** `ArregloFijo<T>` (ya implementada en `data/`) envuelve un `arrayOfNulls` y expone `cantidad` como estado observable de Compose (`mutableStateOf`), con `agregar/eliminarEnPosicion/eliminarSi/buscarPorId/indiceDe/aLista`. Capacidades propuestas (justificarlas en el documento):
-  - Gasolineras: 30
-  - Evaluaciones: 300 (10 por estación)
-  - Reportes de saturación: 150 (5 por estación)
-  - Cargas de combustible ("Mis cargas"): 50
-  - Registros de precio ("Historial de precios"): 300 (10 por estación/combustible)
-- **IDs:** contadores `siguienteId` por entidad que nunca decrecen (regla de negocio 2).
-- **Eliminación (RF-04):** eliminar en cascada evaluaciones, reportes, cargas y registros de precio de la estación (sin huérfanos); documentarlo.
-- **Separación:** `model/`, `logic/` (funciones puras y testeables), `data/` (repositorio + datos de prueba), `ui/` (screens, components, theme).
+- **Persistencia: SQLite con Room 3** (`androidx.room3`), procesado con KSP. Sustituye a `ArregloFijo`; los datos se conservan entre ejecuciones.
+- **Dependencias:** solo las necesarias para la persistencia y su integración con la UI (Room, driver SQLite, KSP, Lifecycle ViewModel/Runtime Compose y, para pruebas, `kotlinx-coroutines-test`). La navegación sigue con `ModalNavigationDrawer` + `enum class Pantalla` (sin `navigation-compose`).
+- **Entidades:** las clases de `model/` se anotan con `@Entity` (una tabla por clase), sin duplicarlas en clases espejo. Pasan a ser inmutables (`val` + `copy()`).
+- **Estado:** un `GazoViewModel` expone los `Flow` del repositorio como `StateFlow`; la UI los recolecta con `collectAsStateWithLifecycle`. Las escrituras son funciones `suspend` lanzadas en `viewModelScope`.
+- **Instancia única:** `GazoApplication` crea una sola `GazoDatabase` y un solo `GazoRepository` (sin librería de inyección de dependencias).
+- **IDs:** `@PrimaryKey(autoGenerate = true)`; SQLite genera la clave con `AUTOINCREMENT` y no reutiliza IDs, ni siquiera tras reiniciar la app (regla de negocio 2).
+- **Eliminación (RF-04):** llaves foráneas sobre `gasolineraId` con `onDelete = CASCADE` e índice en esa columna; la base de datos garantiza que no queden huérfanos (regla 6).
+- **Capacidades:** se eliminan los topes fijos (30 / 300 / 150 / 50 / 300), que provenían de los arreglos.
+- **Fechas:** `LocalDateTime` se guarda como `Long` (milisegundos, conversión fija en UTC) mediante un convertidor de columna. Los `enum` se guardan como texto.
+- **Separación:** `model/` (entidades), `logic/` (funciones puras y testeables), `data/` (base de datos, DAOs, repositorio, datos de prueba), `ui/` (screens, components, theme, ViewModel). El filtrado, la búsqueda y las estadísticas permanecen en Kotlin.
 
 ## Mejoras de innovación elegidas
 
@@ -23,7 +22,7 @@ Se descartaron el resto de opciones del catálogo (perfil de vehículo, favorito
 1. **Mis cargas** — el usuario registra abastecimientos ficticios (estación, combustible, litros, precio, fecha). La app calcula el costo total y muestra un historial personal con el gasto acumulado.
 2. **Historial de precios** — cada alta de estación o cambio de precio genera un `RegistroPrecio` con fecha. La app muestra la tendencia (lista cronológica y variación simple sube/baja/sin cambio) de un combustible en una estación.
 
-Ambas reutilizan lógica ya planeada (costo de carga, promedios) y comparten el mismo patrón de arreglo fijo + ID estable que el resto de entidades, por lo que no exigen infraestructura nueva.
+Ambas reutilizan lógica ya planeada (costo de carga, promedios) y siguen el mismo patrón de tabla + ID autogenerado + llave foránea que el resto de entidades.
 
 ## Estructura de paquetes
 
@@ -31,18 +30,24 @@ Ambas reutilizan lógica ya planeada (costo de carga, promedios) y comparten el 
 com.example.gazoapp
 ├── model/    Gasolinera, Evaluacion, ReporteSaturacion, TipoCombustible,
 │             NivelSaturacion, CargaCombustible, RegistroPrecio
-├── data/     ArregloFijo, GazoRepository, DatosPrueba
+├── data/     GazoRepository, DatosPrueba
+│   └── local/    GazoDatabase, Convertidores, GasolineraDao, EvaluacionDao,
+│                 ReporteSaturacionDao, CargaCombustibleDao, RegistroPrecioDao
 ├── logic/    Validaciones, Estadisticas (min/max/prom + empates), Costos,
 │             Recomendador, HistorialPrecios
 ├── ui/
 │   ├── theme/
 │   ├── components/  TarjetaGasolinera, CampoNumerico, EstadoVacio, DialogoConfirmacion
-│   └── screens/      Inicio, Catalogo, Detalle, Formulario, Comparador, Servicio,
-│                      Saturacion, Calculadora, Recomendaciones, MisCargas, HistorialPrecios
+│   ├── screens/     Inicio, Catalogo, Detalle, Formulario, Comparador, Servicio,
+│   │                 Saturacion, Calculadora, Recomendaciones, MisCargas, HistorialPrecios
+│   └── GazoViewModel
+├── GazoApplication.kt
 └── MainActivity.kt
 ```
 
 ## Fases
+
+Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almacenamiento queda reemplazado por la Fase 7.
 
 ### Fase 0 – Preparación (0.5 día)
 - [ ] Acordar equipo, reparto de módulos y rama/convención de commits.
@@ -53,7 +58,7 @@ com.example.gazoapp
 - [x] `data class` Gasolinera, Evaluacion, ReporteSaturacion con los campos del README §7.
 - [x] `enum` TipoCombustible (Regular/Premium/Diésel) y NivelSaturacion (Baja 0–2, Media 3–5, Alta 6+), con `desdeVehiculosEnEspera`.
 - [x] `data class` CargaCombustible y RegistroPrecio (modelos de la mejora de innovación).
-- [x] `ArregloFijo<T>` con capacidad, conteo observable y búsqueda/eliminación por predicado.
+- [x] `ArregloFijo<T>` con capacidad, conteo observable y búsqueda/eliminación por predicado. *(Se retira en la Fase 7.)*
 - [x] `GazoRepository`: CRUD de estaciones, alta de evaluaciones/reportes/cargas/registros de precio (validando que la estación exista, regla 6), eliminación en cascada, IDs no reutilizables. Debe generar un `RegistroPrecio` automáticamente al crear una estación o modificar uno de sus precios.
 - [x] `DatosPrueba`: ~8–10 estaciones ficticias incluyendo A/B/C del README §1, un empate de mínimo, una inactiva, una sin evaluaciones, una con un solo combustible, más algunas cargas e historial de precio de ejemplo.
 
@@ -68,9 +73,9 @@ com.example.gazoapp
 
 ### Fase 3 – Esqueleto de UI y navegación (1 día)
 - [x] `Scaffold` + `TopAppBar` + `ModalNavigationDrawer` con las 10 pantallas (8 base + Mis cargas + Historial de precios).
-- [x] Aviso visible: "Datos ficticios/en memoria; se pierden al cerrar la app".
+- [x] Aviso visible: "Datos ficticios/en memoria; se pierden al cerrar la app". *(Verificar y sustituir en la Fase 7.)*
 - [x] Componentes reutilizables (tarjeta, estado vacío, diálogo de confirmación, campo numérico con error).
-- [x] Tema Material3 con foco en accesibilidad (contraste, tamaños táctiles, uso a una mano: FAB abajo). Pendiente menor para Fase 7: el ícono del menú usa `Text("☰")` en vez de `Icon` con `contentDescription`.
+- [x] Tema Material3 con foco en accesibilidad (contraste, tamaños táctiles, uso a una mano: FAB abajo). Pendiente menor para Fase 8: el ícono del menú usa `Text("☰")` en vez de `Icon` con `contentDescription`.
 
 ### Fase 4 – Pantallas CRUD (2 días)
 - [x] **Catálogo** (RF-02, RF-05): `LazyColumn` + `Card`, búsqueda insensible a mayúsculas (nombre/municipio), filtros por combustible, estado y nivel de saturación; "Sin evaluaciones"/"Sin reporte reciente".
@@ -91,20 +96,58 @@ com.example.gazoapp
 - [x] **Historial de precios**: generación automática de `RegistroPrecio` desde el repositorio al crear/editar precios; pantalla con lista cronológica por estación y combustible, indicando subida/bajada respecto al registro anterior; estado vacío "Sin historial" cuando solo exista un registro.
 - [x] Enlazar ambas pantallas desde el Detalle de la estación y desde el menú principal.
 
-### Fase 7 – Pruebas y pulido (1.5 días)
-- [ ] Ejecutar los 17 casos mínimos del README §11 y registrar entrada / esperado / obtenido (tabla para el entregable 5).
-- [ ] Casos extremos: arreglo vacío, capacidad agotada (incluye "Mis cargas" e "Historial de precios"), estación inactiva, combustible no disponible, campos inválidos, rotación de pantalla (usar `rememberSaveable`/ViewModel).
+### Fase 7 – Persistencia con SQLite y Room (2.5 días)
+
+**7.1 Configuración de Gradle**
+- [ ] En `gradle/libs.versions.toml` agregar: Room 3 `3.0.3` (`androidx.room3:room3-runtime`, `room3-compiler`), `androidx.sqlite:sqlite-framework` `2.7.1`, plugin KSP `com.google.devtools.ksp` `2.3.14`, `lifecycle-viewmodel-compose` y `lifecycle-runtime-compose` (misma versión de Lifecycle del proyecto) y `kotlinx-coroutines-test` `1.11.0`.
+- [ ] Declarar el plugin KSP en el `build.gradle.kts` raíz (`apply false`) y aplicarlo en `app/`; usar `ksp(...)` para el compilador de Room (no `kapt`).
+- [ ] Sincronizar y compilar antes de continuar, para confirmar la compatibilidad con AGP 9.4.1 y Kotlin 2.2.10 (ajustar versiones si falla).
+
+**7.2 Entidades y convertidores**
+- [ ] Anotar `Gasolinera`, `Evaluacion`, `ReporteSaturacion`, `CargaCombustible` y `RegistroPrecio` con `@Entity`; `id` con `autoGenerate = true` y valor por defecto `0`.
+- [ ] En las cuatro entidades dependientes: `ForeignKey` hacia `Gasolinera` con `onDelete = CASCADE` e `Index("gasolineraId")`.
+- [ ] Cambiar las propiedades `var` de `Gasolinera` por `val`.
+- [ ] Comprobar que las propiedades calculadas (`costoTotal`, `calificacion`, `nivel`) no se persisten.
+- [ ] `Convertidores` (`@ColumnTypeConverter`) para `LocalDateTime` ↔ `Long`.
+
+**7.3 DAOs y base de datos**
+- [ ] Un DAO por entidad: lecturas como `Flow<List<T>>` (con `ORDER BY`), escrituras `suspend`.
+- [ ] `GazoDatabase` (versión 1, esquema exportado y versionado en git), con `AndroidSQLiteDriver` y consultas en `Dispatchers.IO`.
+- [ ] Sin migración destructiva: todo cambio posterior del esquema incrementa la versión y define su migración.
+
+**7.4 Repositorio y datos de prueba**
+- [ ] `GazoRepository` recibe la base de datos; conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente).
+- [ ] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual.
+- [ ] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
+- [ ] `DatosPrueba` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones).
+
+**7.5 ViewModel y UI**
+- [ ] `GazoApplication` (declarada en el manifiesto) y `GazoViewModel`; `MainActivity` deja de crear el repositorio y cargar datos en `onCreate`.
+- [ ] Adaptar las pantallas para observar el estado del ViewModel y delegarle altas, ediciones y bajas.
+- [ ] Distinguir "cargando" de "sin datos" y mostrar un mensaje si falla una escritura.
+- [ ] Evitar registros duplicados por pulsaciones repetidas mientras se guarda.
+- [ ] Quitar mensajes y bloqueos de capacidad agotada (Formulario y Mis cargas).
+- [ ] Aviso visible: "Datos ficticios guardados solo en este dispositivo".
+- [ ] Eliminar `data/ArregloFijo.kt`.
+
+**7.6 Pruebas de persistencia**
+- [ ] Pruebas instrumentadas con base de datos en memoria: CRUD, cascada, IDs no reutilizados, rechazo de estación inexistente, ida y vuelta de fechas y precios nulos, generación de `RegistroPrecio`.
+- [ ] Confirmar que los tests unitarios de `logic/` siguen pasando.
+
+### Fase 8 – Pruebas y pulido (1.5 días)
+- [ ] Ejecutar los 18 casos mínimos del README §11 y registrar entrada / esperado / obtenido (tabla para el entregable 5).
+- [ ] Casos extremos: base de datos vacía, estación inactiva, combustible no disponible, campos inválidos, rotación de pantalla (conservar la navegación con `rememberSaveable`), cierre forzado y reapertura.
 - [ ] Revisar que ninguna pantalla afirme datos oficiales o "en tiempo real" y que se distingan datos ficticios / observaciones / calculados (regla 10).
 - [ ] Revisión de accesibilidad (contentDescription, contraste, tamaños).
 
-### Fase 8 – Entregables (1.5 días)
+### Fase 9 – Entregables (1.5 días)
 - [ ] APK de depuración (`Build > Build APK(s)`) y prueba de instalación.
-- [ ] Documento de diseño: problema social, clases, reglas de negocio, navegación.
+- [ ] Documento de diseño: problema social, clases, esquema de la base de datos (tablas y relaciones), reglas de negocio, navegación.
 - [ ] Explicación de algoritmos (mín/máx/prom, costos, recomendaciones, tendencia de precios) con ejemplo numérico del README §1.
 - [ ] Evidencia de pruebas + capturas de pantallas principales (incluye Mis cargas e Historial de precios).
-- [ ] Ensayo de demo en emulador y preparación de la defensa técnica (por qué arreglos de capacidad fija, IDs estables, cascada, capacidades elegidas, por qué estas dos mejoras).
+- [ ] Ensayo de demo en emulador y preparación de la defensa técnica (por qué Room y SQLite, llaves foráneas y cascada, IDs autogenerados, `Flow` + ViewModel, por qué estas dos mejoras).
 
-## Cronograma resumido (≈ 12 días-persona; paralelizable en equipo de 3)
+## Cronograma resumido (≈ 14.5 días-persona; paralelizable en equipo de 3)
 
 | Fase | Duración | Dependencias |
 |---|---|---|
@@ -115,24 +158,28 @@ com.example.gazoapp
 | 4 CRUD UI | 2 d | 1, 3 |
 | 5 Pantallas analíticas | 2 d | 2, 3 |
 | 6 Innovación (Mis cargas + Historial de precios) | 1 d | 4, 5 |
-| 7 Pruebas y pulido | 1.5 d | 6 |
-| 8 Entregables | 1.5 d | 7 (documentos pueden empezar desde Fase 2) |
+| 7 Persistencia con SQLite y Room | 2.5 d | 6 |
+| 8 Pruebas y pulido | 1.5 d | 7 |
+| 9 Entregables | 1.5 d | 8 (documentos pueden empezar desde Fase 2) |
 
-Reparto sugerido para 3 personas: **A** = Fases 1–2 (datos y lógica, incluye `HistorialPrecios`); **B** = Fases 3–4 (navegación y CRUD); **C** = Fase 5 + Fase 6 (pantallas analíticas y las dos mejoras de innovación); todos en 7–8.
+Reparto sugerido para 3 personas: **A** = Fases 1–2 y 7.1–7.4 (datos, base de datos y lógica); **B** = Fases 3–4 y 7.5 (navegación, CRUD y ViewModel); **C** = Fases 5–6 y 7.6 (pantallas analíticas, mejoras de innovación y pruebas de persistencia); todos en 8–9.
 
 ## Riesgos y cómo mitigarlos
 
 | Riesgo | Mitigación |
 |---|---|
-| UI desactualizada por arreglo no observable | `mutableStateOf`/`SnapshotStateList` + contador observable desde el inicio (ya en `ArregloFijo`) |
-| IDs reutilizados o referencias huérfanas | Contador monotónico + cascada en el repositorio, con test |
+| Incompatibilidad entre Room, KSP, Kotlin y AGP | Compilar justo después de configurar Gradle (7.1), antes de tocar código |
+| Bloquear el hilo principal al acceder a la base de datos | DAOs `suspend`/`Flow`; consultas en `Dispatchers.IO` |
+| UI desactualizada tras una escritura | Lecturas como `Flow` y recolección con `collectAsStateWithLifecycle` |
+| IDs reutilizados o referencias huérfanas | `AUTOINCREMENT` + llaves foráneas con `CASCADE`, con pruebas |
+| Datos de prueba duplicados | Sembrar solo al crear la base de datos y en una transacción |
+| Estación guardada sin su historial de precios | Transacción única en el repositorio |
+| Pérdida de datos al cambiar el esquema | Versionar el esquema y escribir migraciones; sin migración destructiva |
 | Promedios incorrectos (ceros, división entre 0) | Devolver `null` y mostrar "Sin evaluaciones"; tests con valores conocidos |
 | Empates mal mostrados | Estadísticas devuelven `List<Gasolinera>` de empatados, no una sola |
 | Lógica metida en composables | Funciones puras en `logic/` y revisión de código por pares |
 | Afirmar datos "en vivo" | Textos fijos de aviso y antigüedad del reporte en toda vista de saturación |
-| Historial de precios crece sin control | `ArregloFijo` con capacidad fija (300) y criterio documentado si se llena (p. ej. bloquear alta y avisar) |
-| "Mis cargas" sin estación válida | Repositorio valida que la estación exista antes de crear la carga (misma regla 6 que evaluaciones/reportes) |
 
 ## Trazabilidad requisitos → fase
 
-RF-01/03 → F4 · RF-02/05 → F4 · RF-04 → F1+F4 · RF-06 → F2+F5 · RF-07 → F2+F5 · RF-08 → F2+F5 · RF-09/10 → F2+F5 · RF-11 → F2+F5 · RF-12 → F5 · Reglas 1–12 → F1/F2 · Casos de prueba 1–17 → F2 (unitarios) y F7 (manuales) · Mejoras "Mis cargas"/"Historial de precios" → F1 (modelo, ya hecho) + F2 (`HistorialPrecios`) + F6 (pantallas) · Entregables 1–7 → F8
+RF-01/03 → F4+F7 · RF-02/05 → F4+F7 · RF-04 → F1+F4+F7 · RF-06 → F2+F5 · RF-07 → F2+F5 · RF-08 → F2+F5 · RF-09/10 → F2+F5 · RF-11 → F2+F5 · RF-12 → F5 · Reglas 1–12 → F1/F2/F7 · Persistencia → F7 · Casos de prueba 1–18 → F2 (unitarios), F7 (instrumentados) y F8 (manuales) · Mejoras "Mis cargas"/"Historial de precios" → F1 (modelo) + F2 (`HistorialPrecios`) + F6 (pantallas) + F7 (tablas) · Entregables 1–7 → F9
