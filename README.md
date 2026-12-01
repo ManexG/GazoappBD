@@ -261,8 +261,8 @@ app/src/main/java/com/example/gazoapp/
 **Requisitos:** Android Studio (versión reciente con soporte para SDK 37), JDK 11+ y un emulador o dispositivo con Android 7.0 (API 24) o superior.
 
 ```bash
-git clone https://github.com/ManexG/Gazoapp.git
-cd Gazoapp
+git clone https://github.com/ManexG/GazoappBD.git
+cd GazoappBD
 ```
 
 1. Abre la carpeta en Android Studio y espera la sincronización de Gradle.
