@@ -111,16 +111,16 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 - [x] `Convertidores` (`@ColumnTypeConverter`) para `LocalDateTime` ↔ `Long` (falta registrarlo en `GazoDatabase`, 7.3).
 
 **7.3 DAOs y base de datos**
-- [ ] Un DAO por entidad: lecturas como `Flow<List<T>>` (con `ORDER BY`), escrituras `suspend`.
-- [ ] `GazoDatabase` (versión 1, esquema exportado y versionado en git), con `AndroidSQLiteDriver` y consultas en `Dispatchers.IO`.
-- [ ] Sin migración destructiva: todo cambio posterior del esquema incrementa la versión y define su migración.
+- [x] Un DAO por entidad: lecturas como `Flow<List<T>>` (con `ORDER BY`), escrituras `suspend`.
+- [x] `GazoDatabase` (versión 1, esquema exportado en `app/schemas/` y versionado en git), con `AndroidSQLiteDriver` y consultas en `Dispatchers.IO`.
+- [x] Sin migración destructiva: todo cambio posterior del esquema incrementa la versión y define su migración.
 
 **7.4 Repositorio y datos de prueba**
 - [x] Contrato público en `data/RepositorioGazo.kt` (interfaz con lecturas `Flow` y escrituras `suspend`); `GazoRepository` lo implementa y el ViewModel depende de la interfaz.
-- [ ] `GazoRepository` recibe la base de datos; conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente).
-- [ ] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual.
-- [ ] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
-- [ ] `DatosPrueba` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones).
+- [x] Repositorio sobre Room (`data/RepositorioGazoRoom.kt`, implementa `RepositorioGazo`); conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente). Se llama así mientras exista el `GazoRepository` en memoria que usa la UI; al integrar con la UI se elimina el viejo y se renombra este a `GazoRepository`.
+- [ ] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual. *(Ya no existen en el repositorio Room; falta borrar el `GazoRepository` en memoria, `DatosPrueba.cargar` y `ArregloFijo` cuando la UI migre.)*
+- [x] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
+- [x] `DatosPrueba.sembrar` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones).
 
 **7.5 ViewModel y UI**
 - [ ] `GazoApplication` (declarada en el manifiesto) y `GazoViewModel`; `MainActivity` deja de crear el repositorio y cargar datos en `onCreate`.
@@ -132,8 +132,8 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 - [ ] Eliminar `data/ArregloFijo.kt`.
 
 **7.6 Pruebas de persistencia**
-- [ ] Pruebas instrumentadas con base de datos en memoria: CRUD, cascada, IDs no reutilizados, rechazo de estación inexistente, ida y vuelta de fechas y precios nulos, generación de `RegistroPrecio`.
-- [ ] Confirmar que los tests unitarios de `logic/` siguen pasando.
+- [x] Pruebas instrumentadas con base de datos en memoria: CRUD, cascada, IDs no reutilizados, rechazo de estación inexistente, ida y vuelta de fechas y precios nulos, generación de `RegistroPrecio`.
+- [x] Confirmar que los tests unitarios de `logic/` siguen pasando.
 
 ### Fase 8 – Pruebas y pulido (1.5 días)
 - [ ] Ejecutar los 18 casos mínimos del README §11 y registrar entrada / esperado / obtenido (tabla para el entregable 5).
