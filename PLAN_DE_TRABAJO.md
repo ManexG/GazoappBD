@@ -99,16 +99,16 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 ### Fase 7 – Persistencia con SQLite y Room (2.5 días)
 
 **7.1 Configuración de Gradle**
-- [ ] En `gradle/libs.versions.toml` agregar: Room 3 `3.0.3` (`androidx.room3:room3-runtime`, `room3-compiler`), `androidx.sqlite:sqlite-framework` `2.7.1`, plugin KSP `com.google.devtools.ksp` `2.3.14`, `lifecycle-viewmodel-compose` y `lifecycle-runtime-compose` (misma versión de Lifecycle del proyecto) y `kotlinx-coroutines-test` `1.11.0`.
-- [ ] Declarar el plugin KSP en el `build.gradle.kts` raíz (`apply false`) y aplicarlo en `app/`; usar `ksp(...)` para el compilador de Room (no `kapt`).
-- [ ] Sincronizar y compilar antes de continuar, para confirmar la compatibilidad con AGP 9.4.1 y Kotlin 2.2.10 (ajustar versiones si falla).
+- [x] En `gradle/libs.versions.toml` agregar: Room 3 `3.0.3` (`androidx.room3:room3-runtime`, `room3-compiler`), `androidx.sqlite:sqlite-framework` `2.7.1`, plugin KSP `com.google.devtools.ksp` `2.3.14`, `lifecycle-viewmodel-compose` y `lifecycle-runtime-compose` (misma versión de Lifecycle del proyecto) y `kotlinx-coroutines-test` `1.11.0`.
+- [x] Declarar el plugin KSP en el `build.gradle.kts` raíz (`apply false`) y aplicarlo en `app/`; usar `ksp(...)` para el compilador de Room (no `kapt`).
+- [x] Sincronizar y compilar antes de continuar, para confirmar la compatibilidad con AGP 9.4.1 y Kotlin 2.2.10 (ajustar versiones si falla).
 
 **7.2 Entidades y convertidores**
-- [ ] Anotar `Gasolinera`, `Evaluacion`, `ReporteSaturacion`, `CargaCombustible` y `RegistroPrecio` con `@Entity`; `id` con `autoGenerate = true` y valor por defecto `0`.
-- [ ] En las cuatro entidades dependientes: `ForeignKey` hacia `Gasolinera` con `onDelete = CASCADE` e `Index("gasolineraId")`.
-- [ ] Cambiar las propiedades `var` de `Gasolinera` por `val`.
-- [ ] Comprobar que las propiedades calculadas (`costoTotal`, `calificacion`, `nivel`) no se persisten.
-- [ ] `Convertidores` (`@ColumnTypeConverter`) para `LocalDateTime` ↔ `Long`.
+- [x] Anotar `Gasolinera`, `Evaluacion`, `ReporteSaturacion`, `CargaCombustible` y `RegistroPrecio` con `@Entity`; `id` con `autoGenerate = true` y valor por defecto `0`.
+- [x] En las cuatro entidades dependientes: `ForeignKey` hacia `Gasolinera` con `onDelete = CASCADE` e `Index("gasolineraId")`.
+- [x] Cambiar las propiedades `var` de `Gasolinera` por `val`.
+- [x] Comprobar que las propiedades calculadas (`costoTotal`, `calificacion`, `nivel`) no se persisten.
+- [x] `Convertidores` (`@ColumnTypeConverter`) para `LocalDateTime` ↔ `Long` (falta registrarlo en `GazoDatabase`, 7.3).
 
 **7.3 DAOs y base de datos**
 - [ ] Un DAO por entidad: lecturas como `Flow<List<T>>` (con `ORDER BY`), escrituras `suspend`.

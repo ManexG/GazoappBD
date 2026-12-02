@@ -31,6 +31,12 @@ class ArregloFijo<T>(private val capacidad: Int) {
         return true
     }
 
+    fun reemplazarEn(posicion: Int, elemento: T): Boolean {
+        if (posicion !in 0 until cantidad) return false
+        elementos[posicion] = elemento
+        return true
+    }
+
     fun eliminarSi(predicado: (T) -> Boolean): Int {
         var eliminados = 0
         var i = 0

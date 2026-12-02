@@ -1,20 +1,24 @@
 package com.example.gazoapp.model
 
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+
 /**
  * `distanciaDesvioIdaKm` es una referencia declarada por quien registra la estación,
  * no una distancia geográfica calculada (regla de negocio: sin GPS en esta etapa).
  */
+@Entity(tableName = "gasolinera")
 data class Gasolinera(
-    val id: Int,
-    var nombre: String,
-    var marca: String = "",
-    var direccion: String,
-    var municipio: String,
-    var precioRegular: Double? = null,
-    var precioPremium: Double? = null,
-    var precioDiesel: Double? = null,
-    var distanciaDesvioIdaKm: Double,
-    var activa: Boolean = true
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val nombre: String,
+    val marca: String = "",
+    val direccion: String,
+    val municipio: String,
+    val precioRegular: Double? = null,
+    val precioPremium: Double? = null,
+    val precioDiesel: Double? = null,
+    val distanciaDesvioIdaKm: Double,
+    val activa: Boolean = true
 ) {
     fun precioPorTipo(tipo: TipoCombustible): Double? = when (tipo) {
         TipoCombustible.REGULAR -> precioRegular

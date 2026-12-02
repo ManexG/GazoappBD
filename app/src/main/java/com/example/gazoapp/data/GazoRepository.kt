@@ -216,17 +216,20 @@ class GazoRepository {
         val precioDieselAnterior = estacion.precioDiesel
 
         // Actualizar información.
-        estacion.nombre = nombre.trim()
-        estacion.marca = marca.trim()
-        estacion.direccion = direccion.trim()
-        estacion.municipio = municipio.trim()
-
-        estacion.precioRegular = precioRegular
-        estacion.precioPremium = precioPremium
-        estacion.precioDiesel = precioDiesel
-
-        estacion.distanciaDesvioIdaKm = distanciaDesvioIdaKm
-        estacion.activa = activa
+        gasolineras.reemplazarEn(
+            gasolineras.indiceDe { it.id == id },
+            estacion.copy(
+                nombre = nombre.trim(),
+                marca = marca.trim(),
+                direccion = direccion.trim(),
+                municipio = municipio.trim(),
+                precioRegular = precioRegular,
+                precioPremium = precioPremium,
+                precioDiesel = precioDiesel,
+                distanciaDesvioIdaKm = distanciaDesvioIdaKm,
+                activa = activa
+            )
+        )
 
         // Registrar cambios de precios.
         if (
