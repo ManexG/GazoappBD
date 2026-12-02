@@ -116,6 +116,7 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 - [ ] Sin migración destructiva: todo cambio posterior del esquema incrementa la versión y define su migración.
 
 **7.4 Repositorio y datos de prueba**
+- [x] Contrato público en `data/RepositorioGazo.kt` (interfaz con lecturas `Flow` y escrituras `suspend`); `GazoRepository` lo implementa y el ViewModel depende de la interfaz.
 - [ ] `GazoRepository` recibe la base de datos; conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente).
 - [ ] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual.
 - [ ] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
