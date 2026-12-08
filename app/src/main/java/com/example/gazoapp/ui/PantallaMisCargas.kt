@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.gazoapp.data.GazoRepository
@@ -19,17 +21,15 @@ import java.time.format.DateTimeFormatter
 
 private val formateadorFechaCarga = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
-/**
- * Mejora de innovación "Mis cargas": formulario de abastecimiento ficticio
- * (estación, combustible, litros, precio) más historial cronológico con
- * costo por registro y gasto acumulado.
- */
+
 @Composable
 fun PantallaMisCargas(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraPreseleccionadaId: Int? = null
 ) {
-    val gasolineras = repositorio.gasolineras()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val cargasActuales by viewModel.cargas.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     var estacionSeleccionadaId by remember(gasolineraPreseleccionadaId) {
         mutableStateOf(
@@ -45,9 +45,9 @@ fun PantallaMisCargas(
     var mensajeExito by remember { mutableStateOf<String?>(null) }
 
     val estacionSeleccionada = gasolineras.find { it.id == estacionSeleccionadaId }
-    val cargas = repositorio.cargas().sortedByDescending { it.fecha }
+    val cargas = cargasActuales.sortedByDescending { it.fecha }
     val costoAcumulado = HistorialPrecios.costoTotalCargas(cargas)
-    val capacidadAgotada = repositorio.cargasLlenas()
+    val capacidadAgotada = cargas.size >= GazoRepository.CAPACIDAD_CARGAS
 
     LazyColumn(
         modifier = Modifier
@@ -80,142 +80,144 @@ fun PantallaMisCargas(
 
             // FORMULARIO
             item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
 
-                    Text("Nueva carga", style = MaterialTheme.typography.titleMedium)
+                        Text("Nueva carga", style = MaterialTheme.typography.titleMedium)
 
-                    Box {
-                        OutlinedButton(
-                            onClick = {
-                                estacionMenuExpandido = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = estacionSeleccionada?.nombre
-                                    ?: "Selecciona una estación",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(if (estacionMenuExpandido) "▲" else "▼")
+                        Box {
+                            OutlinedButton(
+                                onClick = {
+                                    estacionMenuExpandido = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = estacionSeleccionada?.nombre
+                                        ?: "Selecciona una estación",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(if (estacionMenuExpandido) "▲" else "▼")
+                            }
+
+                            DropdownMenu(
+                                expanded = estacionMenuExpandido,
+                                onDismissRequest = {
+                                    estacionMenuExpandido = false
+                                },
+                                modifier = Modifier.fillMaxWidth(0.92f)
+                            ) {
+                                gasolineras.forEach { estacion ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(estacion.nombre)
+                                        },
+                                        onClick = {
+                                            estacionSeleccionadaId = estacion.id
+                                            estacionMenuExpandido = false
+                                        }
+                                    )
+                                }
+                            }
                         }
 
-                        DropdownMenu(
-                            expanded = estacionMenuExpandido,
-                            onDismissRequest = {
-                                estacionMenuExpandido = false
-                            },
-                            modifier = Modifier.fillMaxWidth(0.92f)
-                        ) {
-                            gasolineras.forEach { estacion ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(estacion.nombre)
-                                    },
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TipoCombustible.entries.forEach { tipo ->
+                                FilterChip(
+                                    selected = tipo == combustibleSeleccionado,
                                     onClick = {
-                                        estacionSeleccionadaId = estacion.id
-                                        estacionMenuExpandido = false
+                                        combustibleSeleccionado = tipo
+                                    },
+                                    label = {
+                                        Text(tipo.etiqueta)
                                     }
                                 )
                             }
                         }
-                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TipoCombustible.entries.forEach { tipo ->
-                            FilterChip(
-                                selected = tipo == combustibleSeleccionado,
-                                onClick = {
-                                    combustibleSeleccionado = tipo
-                                },
-                                label = {
-                                    Text(tipo.etiqueta)
-                                }
+                        CampoNumerico(litrosTexto, { litrosTexto = it }, "Litros")
+                        CampoNumerico(precioTexto, { precioTexto = it }, "Precio por litro (MXN)")
+
+                        if (capacidadAgotada) {
+                            Text(
+                                "Se alcanzó el máximo de cargas registradas " +
+                                        "(${GazoRepository.CAPACIDAD_CARGAS}).",
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
-                    }
 
-                    CampoNumerico(litrosTexto, { litrosTexto = it }, "Litros")
-                    CampoNumerico(precioTexto, { precioTexto = it }, "Precio por litro (MXN)")
+                        errores.forEach { mensaje ->
+                            Text(mensaje, color = MaterialTheme.colorScheme.error)
+                        }
 
-                    if (capacidadAgotada) {
-                        Text(
-                            "Se alcanzó el máximo de cargas registradas " +
-                                "(${GazoRepository.CAPACIDAD_CARGAS}).",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                        mensajeExito?.let { mensaje ->
+                            Text(mensaje, color = MaterialTheme.colorScheme.primary)
+                        }
 
-                    errores.forEach { mensaje ->
-                        Text(mensaje, color = MaterialTheme.colorScheme.error)
-                    }
+                        Button(
+                            onClick = {
+                                mensajeExito = null
+                                val estacion = estacionSeleccionada
+                                val litros = litrosTexto.toDoubleOrNull()
+                                val precio = precioTexto.toDoubleOrNull()
 
-                    mensajeExito?.let { mensaje ->
-                        Text(mensaje, color = MaterialTheme.colorScheme.primary)
-                    }
+                                val mensajes = mutableListOf<String>()
 
-                    Button(
-                        onClick = {
-                            mensajeExito = null
-                            val estacion = estacionSeleccionada
-                            val litros = litrosTexto.toDoubleOrNull()
-                            val precio = precioTexto.toDoubleOrNull()
+                                if (estacion == null) {
+                                    mensajes += "Selecciona una estación"
+                                }
 
-                            val mensajes = mutableListOf<String>()
-
-                            if (estacion == null) {
-                                mensajes += "Selecciona una estación"
-                            }
-
-                            if (litros == null || precio == null) {
-                                mensajes += "Completa litros y precio con un número"
-                            } else {
-                                mensajes += Validaciones.validarCargaCombustible(
-                                    litros,
-                                    precio
-                                )
-                            }
-
-                            if (mensajes.isEmpty() &&
-                                estacion != null &&
-                                litros != null &&
-                                precio != null
-                            ) {
-
-                                val carga = repositorio.agregarCargaCombustible(
-                                    gasolineraId = estacion.id,
-                                    tipoCombustible = combustibleSeleccionado,
-                                    litros = litros,
-                                    precioPorLitro = precio
-                                )
-
-                                if (carga != null) {
-                                    litrosTexto = ""
-                                    precioTexto = ""
-                                    errores = emptyList()
-                                    mensajeExito =
-                                        "Carga registrada: $%.2f MXN".format(carga.costoTotal)
+                                if (litros == null || precio == null) {
+                                    mensajes += "Completa litros y precio con un número"
                                 } else {
-                                    errores = listOf(
-                                        "No se pudo registrar la carga " +
-                                            "(capacidad máxima alcanzada o estación inválida)."
+                                    mensajes += Validaciones.validarCargaCombustible(
+                                        litros,
+                                        precio
                                     )
                                 }
 
-                            } else {
-                                errores = mensajes
-                            }
-                        },
-                        enabled = !capacidadAgotada,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Registrar carga")
+                                if (mensajes.isEmpty() &&
+                                    estacion != null &&
+                                    litros != null &&
+                                    precio != null
+                                ) {
+
+                                    viewModel.limpiarError()
+                                    val operacion = viewModel.agregarCargaCombustible(
+                                        gasolineraId = estacion.id,
+                                        tipoCombustible = combustibleSeleccionado,
+                                        litros = litros,
+                                        precioPorLitro = precio
+                                    )
+
+                                    scope.launch {
+                                        operacion.join()
+                                        val error = viewModel.error.value
+                                        if (error == null) {
+                                            litrosTexto = ""
+                                            precioTexto = ""
+                                            errores = emptyList()
+                                            mensajeExito =
+                                                "Carga registrada correctamente."
+                                        } else {
+                                            errores = listOf(error)
+                                        }
+                                    }
+
+                                } else {
+                                    errores = mensajes
+                                }
+                            },
+                            enabled = !capacidadAgotada,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Registrar carga")
+                        }
                     }
                 }
-            }
             }
         }
 
@@ -249,7 +251,7 @@ fun PantallaMisCargas(
 
             items(cargas, key = { it.id }) { carga ->
 
-                val estacion = repositorio.buscarGasolinera(carga.gasolineraId)
+                val estacion = gasolineras.firstOrNull { it.id == carga.gasolineraId }
 
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -272,12 +274,12 @@ fun PantallaMisCargas(
 
                         Text(
                             "${carga.tipoCombustible.etiqueta} · " +
-                                "${carga.litros} L · $%.2f/L".format(carga.precioPorLitro)
+                                    "${carga.litros} L · $%.2f/L".format(carga.precioPorLitro)
                         )
 
                         Text(
                             "${carga.fecha.format(formateadorFechaCarga)} " +
-                                "(${Tiempo.descripcionAntiguedad(carga.fecha)})",
+                                    "(${Tiempo.descripcionAntiguedad(carga.fecha)})",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

@@ -14,11 +14,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
 import com.example.gazoapp.logic.Costos
 import com.example.gazoapp.logic.CriterioRecomendacion
 import com.example.gazoapp.logic.Estadisticas
@@ -44,11 +44,11 @@ private fun textoPromedio(promedio: Double?): String =
 /** Panel estadístico (RF-12): totales, mín/máx/promedio por combustible y mejor evaluada. */
 @Composable
 fun PantallaInicio(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     onNavegar: (Pantalla) -> Unit
 ) {
-    val gasolineras = repositorio.gasolineras()
-    val evaluaciones = repositorio.evaluaciones()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val evaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
     val activas = gasolineras.count { it.activa }
     val mejorEvaluada = Estadisticas.estacionMejorEvaluada(gasolineras, evaluaciones)
     val promedioMejorEvaluada = mejorEvaluada?.let {
@@ -143,10 +143,10 @@ fun PantallaInicio(
 
 /** Comparador de precios (RF-06): orden ascendente, extremos y empates, excluyendo inactivas/sin precio. */
 @Composable
-fun PantallaComparador(repositorio: GazoRepository) {
+fun PantallaComparador(viewModel: GazoViewModel) {
     var tipoSeleccionado by remember { mutableStateOf(TipoCombustible.REGULAR) }
 
-    val gasolineras = repositorio.gasolineras()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
     val minimo = Estadisticas.precioMinimo(gasolineras, tipoSeleccionado)
     val maximo = Estadisticas.precioMaximo(gasolineras, tipoSeleccionado)
     val elegibles = gasolineras
@@ -223,7 +223,7 @@ private sealed class VistaServicio {
 
 /** Evaluaciones de servicio (RF-07): lista de estaciones -> detalle con evaluaciones -> formulario 1-5. */
 @Composable
-fun PantallaServicio(repositorio: GazoRepository) {
+fun PantallaServicio(viewModel: GazoViewModel) {
     var vista by remember { mutableStateOf<VistaServicio>(VistaServicio.Lista) }
 
     // Botón/gesto nativo de retroceso: retrocede un nivel (Formulario -> Detalle
@@ -238,19 +238,19 @@ fun PantallaServicio(repositorio: GazoRepository) {
 
     when (val vistaActual = vista) {
         is VistaServicio.Lista -> ListaEstacionesServicio(
-            repositorio = repositorio,
+            viewModel = viewModel,
             onSeleccionar = { gasolineraId -> vista = VistaServicio.Detalle(gasolineraId) }
         )
 
         is VistaServicio.Detalle -> DetalleServicioEstacion(
-            repositorio = repositorio,
+            viewModel = viewModel,
             gasolineraId = vistaActual.gasolineraId,
             onAgregarEvaluacion = { vista = VistaServicio.Formulario(vistaActual.gasolineraId) },
             onVolver = { vista = VistaServicio.Lista }
         )
 
         is VistaServicio.Formulario -> FormularioEvaluacionServicio(
-            repositorio = repositorio,
+            viewModel = viewModel,
             gasolineraId = vistaActual.gasolineraId,
             onGuardado = { vista = VistaServicio.Detalle(vistaActual.gasolineraId) },
             onCancelar = { vista = VistaServicio.Detalle(vistaActual.gasolineraId) }
@@ -260,11 +260,11 @@ fun PantallaServicio(repositorio: GazoRepository) {
 
 @Composable
 private fun ListaEstacionesServicio(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     onSeleccionar: (Int) -> Unit
 ) {
-    val gasolineras = repositorio.gasolineras()
-    val evaluaciones = repositorio.evaluaciones()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val evaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -310,12 +310,14 @@ private fun ListaEstacionesServicio(
 
 @Composable
 private fun DetalleServicioEstacion(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int,
     onAgregarEvaluacion: () -> Unit,
     onVolver: () -> Unit
 ) {
-    val estacion = repositorio.buscarGasolinera(gasolineraId)
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val evaluacionesTodas by viewModel.evaluaciones.collectAsStateWithLifecycle()
+    val estacion = gasolineras.find { it.id == gasolineraId }
 
     Column(
         modifier = Modifier
@@ -332,7 +334,8 @@ private fun DetalleServicioEstacion(
         if (estacion == null) {
             EstadoVacio("Estación no encontrada")
         } else {
-            val evaluaciones = repositorio.evaluacionesDe(gasolineraId)
+            val evaluaciones = evaluacionesTodas
+                .filter { it.gasolineraId == gasolineraId }
             val promedio = Estadisticas.promedioEvaluaciones(evaluaciones)
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -378,12 +381,15 @@ private fun DetalleServicioEstacion(
 
 @Composable
 private fun FormularioEvaluacionServicio(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int,
     onGuardado: () -> Unit,
     onCancelar: () -> Unit
 ) {
-    val estacion = repositorio.buscarGasolinera(gasolineraId)
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val guardando by viewModel.guardando.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val estacion = gasolineras.find { it.id == gasolineraId }
 
     var atencionTexto by remember { mutableStateOf("") }
     var limpiezaTexto by remember { mutableStateOf("") }
@@ -423,8 +429,12 @@ private fun FormularioEvaluacionServicio(
             errores.forEach { mensaje ->
                 Text(mensaje, color = MaterialTheme.colorScheme.error)
             }
+            error?.let { mensaje ->
+                Text(mensaje, color = MaterialTheme.colorScheme.error)
+            }
 
             Button(
+                enabled = !guardando,
                 onClick = {
                     val atencion = atencionTexto.toIntOrNull()
                     val limpieza = limpiezaTexto.toIntOrNull()
@@ -438,26 +448,28 @@ private fun FormularioEvaluacionServicio(
                     }
 
                     if (mensajes.isEmpty() && atencion != null && limpieza != null && rapidez != null) {
-                        repositorio.agregarEvaluacion(
+                        val trabajo = viewModel.agregarEvaluacion(
                             gasolineraId = estacion.id,
                             atencion = atencion,
                             limpieza = limpieza,
                             rapidez = rapidez,
                             comentario = comentario.ifBlank { null }
                         )
-                        onGuardado()
+                        trabajo.invokeOnCompletion {
+                            if (viewModel.error.value == null) onGuardado()
+                        }
                     } else {
                         errores = mensajes
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Guardar evaluación") }
+            ) { Text(if (guardando) "Guardando..." else "Guardar evaluación") }
         }
     }
 }
 
 @Composable
-fun PantallaSaturacion(repositorio: GazoRepository) {
+fun PantallaSaturacion(viewModel: GazoViewModel) {
     var vista by remember { mutableStateOf<VistaSaturacion>(VistaSaturacion.Lista) }
 
     // Botón/gesto nativo de retroceso: retrocede un nivel (Formulario -> Detalle
@@ -472,19 +484,19 @@ fun PantallaSaturacion(repositorio: GazoRepository) {
 
     when (val vistaActual = vista) {
         is VistaSaturacion.Lista -> ListaEstacionesSaturacion(
-            repositorio = repositorio,
+            viewModel = viewModel,
             onSeleccionar = { gasolineraId -> vista = VistaSaturacion.Detalle(gasolineraId) }
         )
 
         is VistaSaturacion.Detalle -> DetalleSaturacionEstacion(
-            repositorio = repositorio,
+            viewModel = viewModel,
             gasolineraId = vistaActual.gasolineraId,
             onAgregarReporte = { vista = VistaSaturacion.Formulario(vistaActual.gasolineraId) },
             onVolver = { vista = VistaSaturacion.Lista }
         )
 
         is VistaSaturacion.Formulario -> FormularioReporteSaturacion(
-            repositorio = repositorio,
+            viewModel = viewModel,
             gasolineraId = vistaActual.gasolineraId,
             onGuardado = { vista = VistaSaturacion.Detalle(vistaActual.gasolineraId) },
             onCancelar = { vista = VistaSaturacion.Detalle(vistaActual.gasolineraId) }
@@ -506,11 +518,11 @@ private fun colorNivelSaturacion(nivel: NivelSaturacion): Color = when (nivel) {
 
 @Composable
 private fun ListaEstacionesSaturacion(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     onSeleccionar: (Int) -> Unit
 ) {
-    val gasolineras = repositorio.gasolineras()
-    val reportes = repositorio.reportes()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val reportes by viewModel.reportes.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -564,12 +576,14 @@ private fun ListaEstacionesSaturacion(
 
 @Composable
 private fun DetalleSaturacionEstacion(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int,
     onAgregarReporte: () -> Unit,
     onVolver: () -> Unit
 ) {
-    val estacion = repositorio.buscarGasolinera(gasolineraId)
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val todosLosReportes by viewModel.reportes.collectAsStateWithLifecycle()
+    val estacion = gasolineras.find { it.id == gasolineraId }
 
     Column(
         modifier = Modifier
@@ -586,7 +600,9 @@ private fun DetalleSaturacionEstacion(
         if (estacion == null) {
             EstadoVacio("Estación no encontrada")
         } else {
-            val reportes = repositorio.reportesDe(gasolineraId).sortedByDescending { it.fechaHora }
+            val reportes = todosLosReportes
+                .filter { it.gasolineraId == gasolineraId }
+                .sortedByDescending { it.fechaHora }
             val ultimo = reportes.firstOrNull()
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -643,12 +659,15 @@ private fun DetalleSaturacionEstacion(
 
 @Composable
 private fun FormularioReporteSaturacion(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int,
     onGuardado: () -> Unit,
     onCancelar: () -> Unit
 ) {
-    val estacion = repositorio.buscarGasolinera(gasolineraId)
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val guardando by viewModel.guardando.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val estacion = gasolineras.find { it.id == gasolineraId }
 
     var vehiculosTexto by remember { mutableStateOf("") }
     var esperaTexto by remember { mutableStateOf("") }
@@ -678,8 +697,12 @@ private fun FormularioReporteSaturacion(
             errores.forEach { mensaje ->
                 Text(mensaje, color = MaterialTheme.colorScheme.error)
             }
+            error?.let { mensaje ->
+                Text(mensaje, color = MaterialTheme.colorScheme.error)
+            }
 
             Button(
+                enabled = !guardando,
                 onClick = {
                     val vehiculos = vehiculosTexto.toIntOrNull()
                     val espera = esperaTexto.toIntOrNull()
@@ -692,24 +715,26 @@ private fun FormularioReporteSaturacion(
                     }
 
                     if (mensajes.isEmpty() && vehiculos != null && espera != null) {
-                        repositorio.agregarReporteSaturacion(
+                        val trabajo = viewModel.agregarReporteSaturacion(
                             gasolineraId = estacion.id,
                             vehiculosEnEspera = vehiculos,
                             esperaMinutos = espera
                         )
-                        onGuardado()
+                        trabajo.invokeOnCompletion {
+                            if (viewModel.error.value == null) onGuardado()
+                        }
                     } else {
                         errores = mensajes
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Guardar reporte") }
+            ) { Text(if (guardando) "Guardando..." else "Guardar reporte") }
         }
     }
 }
 
 @Composable
-fun PantallaCalculadora(repositorio: GazoRepository) {
+fun PantallaCalculadora(viewModel: GazoViewModel) {
     var modo by remember { mutableStateOf(ModoCalculadora.CARGA_SIMPLE) }
 
     Column(
@@ -736,7 +761,7 @@ fun PantallaCalculadora(repositorio: GazoRepository) {
         Box(modifier = Modifier.weight(1f)) {
             when (modo) {
                 ModoCalculadora.CARGA_SIMPLE -> CalculadoraCargaSimple()
-                ModoCalculadora.COMPARADOR_DESVIOS -> ComparadorDesvios(repositorio)
+                ModoCalculadora.COMPARADOR_DESVIOS -> ComparadorDesvios(viewModel)
             }
         }
     }
@@ -783,15 +808,16 @@ private fun CalculadoraCargaSimple() {
 
 /** RF-10: comparador de desvíos ordenado por costo total, excluyendo inactivas/sin precio. */
 @Composable
-private fun ComparadorDesvios(repositorio: GazoRepository) {
+private fun ComparadorDesvios(viewModel: GazoViewModel) {
     var tipoSeleccionado by remember { mutableStateOf(TipoCombustible.REGULAR) }
     var litrosTexto by remember { mutableStateOf("") }
     var rendimientoTexto by remember { mutableStateOf("") }
 
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
     val litros = litrosTexto.toDoubleOrNull()
     val rendimiento = rendimientoTexto.toDoubleOrNull()
     val resultados = if (litros != null && litros > 0 && rendimiento != null && rendimiento > 0) {
-        Costos.compararEstaciones(repositorio.gasolineras(), tipoSeleccionado, litros, rendimiento)
+        Costos.compararEstaciones(gasolineras, tipoSeleccionado, litros, rendimiento)
     } else null
 
     Column(
@@ -813,7 +839,7 @@ private fun ComparadorDesvios(repositorio: GazoRepository) {
 
         Text(
             "Supuesto: el desvío se recorre de ida y vuelta, el rendimiento es constante y " +
-                "se usa el precio de la propia estación. No se consideran desgaste, peajes ni valor del tiempo.",
+                    "se usa el precio de la propia estación. No se consideran desgaste, peajes ni valor del tiempo.",
             style = MaterialTheme.typography.bodySmall
         )
 
@@ -847,7 +873,7 @@ private fun ComparadorDesvios(repositorio: GazoRepository) {
 }
 
 @Composable
-fun PantallaRecomendaciones(repositorio: GazoRepository) {
+fun PantallaRecomendaciones(viewModel: GazoViewModel) {
     var criterio by remember { mutableStateOf(CriterioRecomendacion.MENOR_PRECIO) }
     var tipoSeleccionado by remember { mutableStateOf(TipoCombustible.REGULAR) }
     var litrosTexto by remember { mutableStateOf("") }
@@ -856,11 +882,15 @@ fun PantallaRecomendaciones(repositorio: GazoRepository) {
     val necesitaTipo = criterio == CriterioRecomendacion.MENOR_PRECIO || criterio == CriterioRecomendacion.MENOR_COSTO_ESTIMADO
     val necesitaCosto = criterio == CriterioRecomendacion.MENOR_COSTO_ESTIMADO
 
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val evaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
+    val reportes by viewModel.reportes.collectAsStateWithLifecycle()
+
     val recomendacion = Recomendador.recomendar(
         criterio = criterio,
-        gasolineras = repositorio.gasolineras(),
-        evaluaciones = repositorio.evaluaciones(),
-        reportes = repositorio.reportes(),
+        gasolineras = gasolineras,
+        evaluaciones = evaluaciones,
+        reportes = reportes,
         tipo = if (necesitaTipo) tipoSeleccionado else null,
         litrosNecesarios = litrosTexto.toDoubleOrNull(),
         rendimientoKmPorLitro = rendimientoTexto.toDoubleOrNull()

@@ -8,25 +8,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.example.gazoapp.ui.components.CampoNumerico
 
 private const val LIMITE_GASOLINERAS = 30
 
 @Composable
 fun PantallaFormulario(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int? = null,
     onGuardar: () -> Unit,
     onCancelar: () -> Unit
 ) {
 
-    // Consultar la estación cuando se está editando.
-    val estacion = remember(gasolineraId) {
-        gasolineraId?.let {
-            repositorio.buscarGasolinera(it)
-        }
-    }
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val cantidadGasolineras = gasolineras.size
+    val estacion = gasolineras.firstOrNull { it.id == gasolineraId }
+    val scope = rememberCoroutineScope()
 
     var nombre by remember(gasolineraId) {
         mutableStateOf(estacion?.nombre ?: "")
@@ -133,9 +132,6 @@ fun PantallaFormulario(
     val errorRegular = validarPrecio(precioRegular, regular)
     val errorPremium = validarPrecio(precioPremium, premium)
     val errorDiesel = validarPrecio(precioDiesel, diesel)
-
-    // Contar gasolineras registradas.
-    val cantidadGasolineras = repositorio.gasolineras().size
 
     Column(
         modifier = Modifier
@@ -347,10 +343,10 @@ fun PantallaFormulario(
                     return@Button
                 }
 
-                // Registrar o actualizar.
-                val guardado = if (gasolineraId == null) {
-
-                    repositorio.agregarGasolinera(
+                // Guardar mediante el ViewModel.
+                viewModel.limpiarError()
+                val operacion = if (gasolineraId == null) {
+                    viewModel.agregarGasolinera(
                         nombre = nombre.trim(),
                         marca = marca.trim(),
                         direccion = direccion.trim(),
@@ -360,11 +356,9 @@ fun PantallaFormulario(
                         precioPremium = premium,
                         precioDiesel = diesel,
                         activa = activa
-                    ) != null
-
+                    )
                 } else {
-
-                    repositorio.actualizarGasolinera(
+                    viewModel.actualizarGasolinera(
                         id = gasolineraId,
                         nombre = nombre.trim(),
                         marca = marca.trim(),
@@ -378,11 +372,14 @@ fun PantallaFormulario(
                     )
                 }
 
-                if (guardado) {
-                    onGuardar()
-                } else {
-                    errorGuardado =
-                        "No se pudo guardar. Verifica el límite de registros y los datos."
+                scope.launch {
+                    operacion.join()
+                    val error = viewModel.error.value
+                    if (error == null) {
+                        onGuardar()
+                    } else {
+                        errorGuardado = error
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth()
