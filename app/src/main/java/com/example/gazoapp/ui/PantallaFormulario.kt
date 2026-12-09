@@ -12,8 +12,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.example.gazoapp.ui.components.CampoNumerico
 
-private const val LIMITE_GASOLINERAS = 30
-
 @Composable
 fun PantallaFormulario(
     viewModel: GazoViewModel,
@@ -23,7 +21,6 @@ fun PantallaFormulario(
 ) {
 
     val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
-    val cantidadGasolineras = gasolineras.size
     val estacion = gasolineras.firstOrNull { it.id == gasolineraId }
     val scope = rememberCoroutineScope()
 
@@ -273,21 +270,6 @@ fun PantallaFormulario(
 
         HorizontalDivider()
 
-        // CAPACIDAD DEL REPOSITORIO
-        Text(
-            "Gasolineras registradas: $cantidadGasolineras / $LIMITE_GASOLINERAS",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        if (gasolineraId == null &&
-            cantidadGasolineras >= LIMITE_GASOLINERAS
-        ) {
-            Text(
-                "Se alcanzó el límite de 30 gasolineras.",
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-
         // MENSAJE GENERAL
         errorGuardado?.let {
             Text(
@@ -331,15 +313,6 @@ fun PantallaFormulario(
                 if (gasolineraId != null && estacion == null) {
                     errorGuardado =
                         "No se encontró la gasolinera que deseas editar."
-                    return@Button
-                }
-
-                // Comprobar límite al registrar.
-                if (gasolineraId == null &&
-                    cantidadGasolineras >= LIMITE_GASOLINERAS
-                ) {
-                    errorGuardado =
-                        "No puedes registrar más de 30 gasolineras."
                     return@Button
                 }
 

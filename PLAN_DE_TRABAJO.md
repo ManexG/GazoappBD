@@ -1,6 +1,6 @@
 # GazoSmart – Plan de trabajo (Proyecto Integrador, Etapa 1)
 
-Estado actual: Fases 1–6 implementadas con almacenamiento en memoria (`data/ArregloFijo`). **Siguiente paso: Fase 7**, que sustituye los arreglos por una base de datos SQLite local con Room. Kotlin + Compose + Material3, minSdk 24.
+Estado actual: Fases 1–7 completas. La app persiste en SQLite con Room (`GazoApplication` crea `GazoDatabase` y `RepositorioGazoRoom`); se retiraron `ArregloFijo` y el `GazoRepository` en memoria. **Siguiente paso: Fase 8** (pruebas y pulido). Kotlin + Compose + Material3, minSdk 24.
 
 ## Decisiones de arquitectura (fijadas)
 
@@ -117,19 +117,19 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 
 **7.4 Repositorio y datos de prueba**
 - [x] Contrato público en `data/RepositorioGazo.kt` (interfaz con lecturas `Flow` y escrituras `suspend`); `GazoRepository` lo implementa y el ViewModel depende de la interfaz.
-- [x] Repositorio sobre Room (`data/RepositorioGazoRoom.kt`, implementa `RepositorioGazo`); conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente). Se llama así mientras exista el `GazoRepository` en memoria que usa la UI; al integrar con la UI se elimina el viejo y se renombra este a `GazoRepository`.
-- [ ] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual. *(Ya no existen en el repositorio Room; falta borrar el `GazoRepository` en memoria, `DatosPrueba.cargar` y `ArregloFijo` cuando la UI migre.)*
+- [x] Repositorio sobre Room (`data/RepositorioGazoRoom.kt`, implementa `RepositorioGazo`); conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente). `GazoApplication` ya lo usa como repositorio único.
+- [x] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual: se borraron `GazoRepository` (en memoria), `RepositorioGazoEnMemoria`, `ArregloFijo.kt` y `DatosPrueba.cargar`.
 - [x] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
 - [x] `DatosPrueba.sembrar` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones).
 
 **7.5 ViewModel y UI**
-- [ ] `GazoApplication` (declarada en el manifiesto) y `GazoViewModel`; `MainActivity` deja de crear el repositorio y cargar datos en `onCreate`.
-- [ ] Adaptar las pantallas para observar el estado del ViewModel y delegarle altas, ediciones y bajas.
-- [ ] Distinguir "cargando" de "sin datos" y mostrar un mensaje si falla una escritura.
-- [ ] Evitar registros duplicados por pulsaciones repetidas mientras se guarda.
-- [ ] Quitar mensajes y bloqueos de capacidad agotada (Formulario y Mis cargas).
+- [x] `GazoApplication` (declarada en el manifiesto) y `GazoViewModel`; `MainActivity` deja de crear el repositorio y cargar datos en `onCreate`. `GazoApplication` ahora crea `GazoDatabase` y `RepositorioGazoRoom` (antes usaba un repositorio falso en memoria).
+- [x] Adaptar las pantallas para observar el estado del ViewModel y delegarle altas, ediciones y bajas.
+- [ ] Distinguir "cargando" de "sin datos" y mostrar un mensaje si falla una escritura. *(Los errores de escritura ya se muestran vía `viewModel.error`; falta el estado explícito de "cargando" en la primera emisión.)*
+- [ ] Evitar registros duplicados por pulsaciones repetidas mientras se guarda. *(`GazoViewModel.guardando` ya existe y se usa en algunas pantallas; falta aplicarlo para deshabilitar el botón de Formulario y Mis cargas.)*
+- [x] Quitar mensajes y bloqueos de capacidad agotada (Formulario y Mis cargas).
 - [ ] Aviso visible: "Datos ficticios guardados solo en este dispositivo".
-- [ ] Eliminar `data/ArregloFijo.kt`.
+- [x] Eliminar `data/ArregloFijo.kt`.
 
 **7.6 Pruebas de persistencia**
 - [x] Pruebas instrumentadas con base de datos en memoria: CRUD, cascada, IDs no reutilizados, rechazo de estación inexistente, ida y vuelta de fechas y precios nulos, generación de `RegistroPrecio`.

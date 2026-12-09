@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
 import com.example.gazoapp.logic.HistorialPrecios
 import com.example.gazoapp.logic.Tiempo
 import com.example.gazoapp.logic.Validaciones
@@ -47,7 +46,6 @@ fun PantallaMisCargas(
     val estacionSeleccionada = gasolineras.find { it.id == estacionSeleccionadaId }
     val cargas = cargasActuales.sortedByDescending { it.fecha }
     val costoAcumulado = HistorialPrecios.costoTotalCargas(cargas)
-    val capacidadAgotada = cargas.size >= GazoRepository.CAPACIDAD_CARGAS
 
     LazyColumn(
         modifier = Modifier
@@ -141,14 +139,6 @@ fun PantallaMisCargas(
                         CampoNumerico(litrosTexto, { litrosTexto = it }, "Litros")
                         CampoNumerico(precioTexto, { precioTexto = it }, "Precio por litro (MXN)")
 
-                        if (capacidadAgotada) {
-                            Text(
-                                "Se alcanzó el máximo de cargas registradas " +
-                                        "(${GazoRepository.CAPACIDAD_CARGAS}).",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-
                         errores.forEach { mensaje ->
                             Text(mensaje, color = MaterialTheme.colorScheme.error)
                         }
@@ -211,7 +201,6 @@ fun PantallaMisCargas(
                                     errores = mensajes
                                 }
                             },
-                            enabled = !capacidadAgotada,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Registrar carga")
