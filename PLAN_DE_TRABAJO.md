@@ -2,6 +2,8 @@
 
 Estado actual: Fases 1–7 completas. La app persiste en SQLite con Room (`GazoApplication` crea `GazoDatabase` y `RepositorioGazoRoom`); se retiraron `ArregloFijo` y el `GazoRepository` en memoria. **Siguiente paso: Fase 8** (pruebas y pulido). Kotlin + Compose + Material3, minSdk 24.
 
+Planificadas (sin iniciar): Fase 10 (consulta en vivo a INEGI/DENUE e incorporación perezosa de gasolineras reales), Fase 11 (mapa con OpenStreetMap), Fase 12 (trazo de rutas con OpenRouteService) y Fase 13 (GPS como origen automático de la ruta). Estas cuatro fases **revierten dos decisiones ya fijadas**: se retira el sembrado ficticio de `DatosPrueba` y se levanta la regla "sin GPS en esta etapa" — ver el detalle en cada fase y en "Decisiones de arquitectura".
+
 ## Decisiones de arquitectura (fijadas)
 
 - **Persistencia: SQLite con Room 3** (`androidx.room3`), procesado con KSP. Sustituye a `ArregloFijo`; los datos se conservan entre ejecuciones.
@@ -14,6 +16,13 @@ Estado actual: Fases 1–7 completas. La app persiste en SQLite con Room (`GazoA
 - **Capacidades:** se eliminan los topes fijos (30 / 300 / 150 / 50 / 300), que provenían de los arreglos.
 - **Fechas:** `LocalDateTime` se guarda como `Long` (milisegundos, conversión fija en UTC) mediante un convertidor de columna. Los `enum` se guardan como texto.
 - **Separación:** `model/` (entidades), `logic/` (funciones puras y testeables), `data/` (base de datos, DAOs, repositorio, datos de prueba), `ui/` (screens, components, theme, ViewModel). El filtrado, la búsqueda y las estadísticas permanecen en Kotlin.
+
+### Revisiones a estas decisiones (Fases 10–13, planificadas)
+
+- **Datos iniciales (revierte el punto de `DatosPrueba` de Fase 1/7.4):** se retira el sembrado ficticio de `GazoDatabase.Callback.onCreate`. Room arranca vacío de verdad; la única fuente de gasolineras al inicio es una consulta en vivo a INEGI/DENUE (Fase 10) más el registro manual (Formulario, ya existente). `DatosPrueba.sembrar` queda solo como fixture que invocan explícitamente los tests instrumentados que lo necesiten.
+- **"Sin GPS en esta etapa" (revierte el comentario de `Gasolinera.kt`):** se levanta a partir de la Fase 13. El GPS del dispositivo se usa únicamente como origen automático para calcular una ruta real (Fase 12/13); `distanciaDesvioIdaKm` (el dato manual) no se toca ni se reemplaza, conviven ambos.
+- **Nuevas coordenadas:** `Gasolinera` gana `idInegi: String?` (único, para no duplicar al incorporar una estación ya tocada) y `latitud`/`longitud` (`Double?`), vía migración Room 1→2 no destructiva.
+- **Nuevas dependencias (amplía el punto de "Dependencias" de arriba):** Retrofit + conversor JSON + OkHttp (clientes de INEGI y OpenRouteService), osmdroid (mapa). Ubicación por `LocationManager` puro, sin dependencia nueva.
 
 ## Mejoras de innovación elegidas
 
@@ -30,16 +39,19 @@ Ambas reutilizan lógica ya planeada (costo de carga, promedios) y siguen el mis
 com.example.gazoapp
 ├── model/    Gasolinera, Evaluacion, ReporteSaturacion, TipoCombustible,
 │             NivelSaturacion, CargaCombustible, RegistroPrecio
-├── data/     GazoRepository, DatosPrueba
-│   └── local/    GazoDatabase, Convertidores, GasolineraDao, EvaluacionDao,
-│                 ReporteSaturacionDao, CargaCombustibleDao, RegistroPrecioDao
+├── data/     RepositorioGazo, RepositorioGazoRoom, DatosPrueba
+│   ├── local/     GazoDatabase, Convertidores, GasolineraDao, EvaluacionDao,
+│   │              ReporteSaturacionDao, CargaCombustibleDao, RegistroPrecioDao
+│   ├── remote/    (Fase 10/12) ClienteInegi, ClienteOrs, DTOs de ambas APIs
+│   └── location/  (Fase 13) ProveedorUbicacion
 ├── logic/    Validaciones, Estadisticas (min/max/prom + empates), Costos,
 │             Recomendador, HistorialPrecios
 ├── ui/
 │   ├── theme/
 │   ├── components/  TarjetaGasolinera, CampoNumerico, EstadoVacio, DialogoConfirmacion
 │   ├── screens/     Inicio, Catalogo, Detalle, Formulario, Comparador, Servicio,
-│   │                 Saturacion, Calculadora, Recomendaciones, MisCargas, HistorialPrecios
+│   │                 Saturacion, Calculadora, Recomendaciones, MisCargas, HistorialPrecios,
+│   │                 BuscarInegi (Fase 10), Mapa (Fase 11)
 │   └── GazoViewModel
 ├── GazoApplication.kt
 └── MainActivity.kt
@@ -120,7 +132,7 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 - [x] Repositorio sobre Room (`data/RepositorioGazoRoom.kt`, implementa `RepositorioGazo`); conserva validaciones y valores de retorno (`null` / `false` ante datos inválidos o estación inexistente). `GazoApplication` ya lo usa como repositorio único.
 - [x] Eliminar contadores `siguienteId`, constantes `CAPACIDAD_*`, `cargasLlenas()` y la cascada manual: se borraron `GazoRepository` (en memoria), `RepositorioGazoEnMemoria`, `ArregloFijo.kt` y `DatosPrueba.cargar`.
 - [x] Alta y edición de estación junto con sus `RegistroPrecio` dentro de una misma transacción.
-- [x] `DatosPrueba.sembrar` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones).
+- [x] `DatosPrueba.sembrar` como función `suspend`, ejecutada **una sola vez** al crear la base de datos y en una transacción (no debe reaparecer si el usuario borra todas las estaciones). *(La Fase 10 retira esta llamada de `onCreate`: se decidió que Room no siembre datos ficticios y que la única fuente al inicio sea INEGI. `sembrar` queda solo como fixture de tests.)*
 
 **7.5 ViewModel y UI**
 - [x] `GazoApplication` (declarada en el manifiesto) y `GazoViewModel`; `MainActivity` deja de crear el repositorio y cargar datos en `onCreate`. `GazoApplication` ahora crea `GazoDatabase` y `RepositorioGazoRoom` (antes usaba un repositorio falso en memoria).
@@ -148,6 +160,124 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 - [ ] Evidencia de pruebas + capturas de pantallas principales (incluye Mis cargas e Historial de precios).
 - [ ] Ensayo de demo en emulador y preparación de la defensa técnica (por qué Room y SQLite, llaves foráneas y cascada, IDs autogenerados, `Flow` + ViewModel, por qué estas dos mejoras).
 
+### Fase 10 – Consultar INEGI (DENUE) en vivo e incorporar gasolineras al operar (planificada, 2 días)
+
+Las gasolineras reales de INEGI se consultan al vuelo y **no se guardan en Room solo por aparecer en una búsqueda**. Una estación pasa a vivir en la base local hasta que el usuario la selecciona para operar con ella (ver su Detalle, editarla, evaluarla, reportar su saturación o registrar una carga); desde ese momento se comporta como cualquier otra gasolinera local.
+
+**Cambio de decisión previo (afecta Fases 1, 6, 7.4, 7.6 ya marcadas `[x]`)**
+- [ ] Quitar la llamada a `DatosPrueba.sembrar` de `GazoDatabase.Callback.onCreate` (Fase 7.3): Room arranca vacío.
+- [ ] Decidir si `DatosPrueba.sembrar`/`insertarDatos` se eliminan del todo o se conservan solo como fixture que invocan explícitamente los tests.
+- [ ] Revisar/reescribir `RepositorioGazoRoomTest.kt` y `PersistenciaArchivoTest.kt` (Fase 7.6) para que ya no asuman que la base nace con 9 estaciones: cada test las inserta si las necesita.
+- [ ] Dejar registrado para la Fase 8: los casos del README que usaban las estaciones ficticias A/B/C necesitan otro origen para la demo (una entidad real de INEGI con un escenario parecido, o registro manual antes de la demo).
+
+**10.1 Credenciales y configuración**
+- [ ] Token de INEGI en `local.properties` (ya en `.gitignore`) → `BuildConfig` vía `buildConfigField` (nunca literal en el código).
+- [ ] Habilitar `buildFeatures.buildConfig = true` si no está activo.
+- [ ] `<uses-permission android:name="android.permission.INTERNET" />` en el manifiesto (hoy no hay ningún `<uses-permission>`).
+
+**10.2 Dependencias de red**
+- [ ] Retrofit + conversor JSON (kotlinx-serialization u otro) + OkHttp (logging interceptor solo en debug) en `gradle/libs.versions.toml`.
+- [ ] Compilar justo después de agregarlas, antes de escribir el cliente (mismo criterio que la Fase 7.1).
+
+**10.3 Contrato del DENUE y DTOs**
+- [ ] Confirmar el endpoint (búsqueda por clave de entidad + SCIAN `468411`, gasolineras) y revisar un ejemplo real de respuesta.
+- [ ] DTO que mapea esa respuesta (id INEGI, nombre, razón social, vialidad/número/colonia/CP, municipio, entidad, latitud, longitud, teléfono).
+- [ ] Mapeo `DtoInegi → Gasolinera` (precios en `null`; `distanciaDesvioIdaKm` pendiente de decidir qué valor usar al incorporarla).
+
+**10.4 Esquema (comparte columnas con la Fase 11)**
+- [ ] `idInegi: String?` con índice **único** en `Gasolinera` — llave para saber si una estación de INEGI ya se incorporó a Room.
+- [ ] `latitud`/`longitud` (`Double?`).
+- [ ] `GazoDatabase` versión 2 + `Migration(1, 2)` sin pérdida de datos.
+
+**10.5 Cliente INEGI**
+- [ ] Interfaz Retrofit del endpoint de búsqueda (condición, clave de entidad, SCIAN, token).
+- [ ] Manejo de error: sin conexión, timeout, cuota agotada/token inválido, respuesta vacía.
+
+**10.6 Repositorio: incorporación perezosa**
+- [ ] `buscarEnInegi(entidad): List<ResultadoInegi>` — solo lectura, nunca escribe en Room.
+- [ ] `obtenerOCrearDesdeInegi(resultado): Gasolinera` — busca por `idInegi`; si ya existe, regresa esa fila; si no, la inserta dentro de una transacción y regresa la fila con su `id` de Room. **Único punto donde una estación de INEGI "nace" en la base local.**
+
+**10.7 ViewModel**
+- [ ] Estado de búsqueda en vivo (cargando/resultados/error) que vive solo en memoria, sin pasar por Room.
+- [ ] `seleccionarResultado(resultado)` → llama a `obtenerOCrearDesdeInegi` y expone el `id` de Room resultante para navegar.
+
+**10.8 UI**
+- [ ] Pantalla "Buscar en INEGI": selector de entidad, botón buscar, lista de resultados (sin checkboxes ni botón "importar"; tap directo).
+- [ ] Al tocar un resultado: se resuelve el `id` de Room y se navega directo a `PantallaDetalleGasolinera(id)` — la puerta a editar, evaluar, reportar saturación y registrar cargas, igual que cualquier gasolinera local.
+- [ ] Aviso: "Esta estación se agregó a tu base local al seleccionarla; completa los precios."
+- [ ] Si se vuelve a buscar y la estación ya fue incorporada (mismo `idInegi`), el tap navega directo a su Detalle existente sin duplicar.
+- [ ] Enlace desde el menú principal.
+
+**10.9 Pruebas**
+- [ ] Unit test del mapeo DTO → `Gasolinera`.
+- [ ] Test con `MockWebServer` del cliente (parseo y errores, sin red real).
+- [ ] Test clave: `obtenerOCrearDesdeInegi` — primera vez inserta, segunda vez con el mismo `idInegi` no duplica y regresa la misma fila.
+
+**10.10 Documentación**
+- [ ] Reflejar este flujo en el documento de diseño de la Fase 9.
+
+### Fase 11 – Mapa con OpenStreetMap (planificada, 1.5 días)
+
+**11.1 Dependencias**
+- [ ] `osmdroid` en `libs.versions.toml`.
+- [ ] `android.permission.ACCESS_NETWORK_STATE` (además del `INTERNET` de la Fase 10).
+- [ ] Configurar el *user agent* de osmdroid hacia los tile servers públicos de OSM (si no se configura, su política de uso puede bloquear las peticiones).
+
+**11.2 Pantalla**
+- [ ] `PantallaMapa`: envuelve la `MapView` de osmdroid con `AndroidView` (no es nativo de Compose), manejando `onResume`/`onPause` del ciclo de vida.
+- [ ] Un pin por cada `Gasolinera` con lat/long no nulos (`viewModel.gasolineras`); contador de "N estaciones sin ubicación" para las que no tienen coordenadas.
+- [ ] Tocar un pin navega al Detalle (reutiliza el enum `Pantalla` existente).
+- [ ] Enlazar desde el menú principal.
+
+**11.3 Pruebas**
+- [ ] Prueba instrumentada mínima: la pantalla no truena si ninguna gasolinera tiene coordenadas.
+
+### Fase 12 – Trazo de rutas con OpenRouteService (planificada, 1.5 días)
+
+**12.1 Credenciales**
+- [ ] Token de ORS en `local.properties` → `BuildConfig`, mismo patrón que INEGI.
+- [ ] Reutilizar Retrofit/OkHttp de la Fase 10.
+
+**12.2 Cliente ORS**
+- [ ] Interfaz Retrofit para `/v2/directions/driving-car` con coordenadas origen/destino.
+- [ ] DTO de respuesta: distancia (m), duración (s), geometría (para una futura polilínea).
+- [ ] Manejo de error: sin conexión, cuota agotada, coordenadas fuera de cobertura.
+
+**12.3 Integración con la Calculadora (Fase 5)**
+- [ ] Caso de uso que, dado origen y destino (lat/long), devuelva la distancia real vía ORS.
+- [ ] En la Calculadora: opción "usar distancia declarada" (el campo manual de hoy) **o** "calcular distancia real" — sin romper el flujo que ya funciona sin internet.
+- [ ] Aviso de que el cálculo real requiere conexión y puede no coincidir con lo declarado a mano.
+
+**12.4 Pruebas**
+- [ ] Unit test del DTO → modelo interno.
+- [ ] Test con `MockWebServer`, igual que en INEGI.
+
+### Fase 13 – GPS como origen automático de la ruta (planificada, 1 día)
+
+Levanta formalmente la regla fijada "sin GPS en esta etapa" (ver "Decisiones de arquitectura"). El GPS solo da el punto de origen; el usuario sigue eligiendo a qué estación trazar la ruta.
+
+**13.1 Permisos**
+- [ ] `<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />`.
+- [ ] Flujo de permiso en Compose con `rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission())`.
+- [ ] Cubrir los 3 estados: concedido, denegado, denegado permanentemente (mensaje + enlace a Ajustes).
+
+**13.2 Obtención de la ubicación (`LocationManager` puro, sin dependencias nuevas)**
+- [ ] Verificar que el proveedor esté habilitado (`LocationManager.isProviderEnabled`); avisar si el GPS está apagado.
+- [ ] `ProveedorUbicacion` (nuevo, `data/location/`) que envuelva `requestLocationUpdates`/`getLastKnownLocation` y lo exponga como `Flow<Ubicacion>` vía `callbackFlow`.
+- [ ] Manejar la primera lectura lenta y el timeout sin señal.
+
+**13.3 Integración con la ruta**
+- [ ] El ViewModel expone la ubicación actual como `StateFlow` y la usa como origen al llamar al cliente de ORS (Fase 12.3) cuando el usuario elige una estación destino.
+- [ ] Botón "Trazar ruta desde mi ubicación" en el Detalle o el mapa: encadena permiso → ubicación → ORS → mostrar distancia/tiempo (y la polilínea, si ya existe el mapa).
+- [ ] Mensaje específico por cada falla: permiso denegado, GPS apagado, sin señal todavía, sin internet para ORS.
+
+**13.4 Pruebas**
+- [ ] Unit test de la lógica que elige qué mensaje mostrar según el estado (permiso/GPS/red), sin depender de hardware real.
+- [ ] Prueba manual en el emulador con Extended Controls → Location (ubicación GPS simulada).
+
+**13.5 Documentación y trazabilidad**
+- [ ] Actualizar el comentario de `Gasolinera.kt` y la sección "Decisiones de arquitectura" (ya hecho arriba) para que el documento de diseño de la Fase 9 no quede contradicho.
+
 ## Cronograma resumido (≈ 14.5 días-persona; paralelizable en equipo de 3)
 
 | Fase | Duración | Dependencias |
@@ -162,8 +292,12 @@ Las Fases 1–6 describen lo ya construido sobre arreglos; lo relativo al almace
 | 7 Persistencia con SQLite y Room | 2.5 d | 6 |
 | 8 Pruebas y pulido | 1.5 d | 7 |
 | 9 Entregables | 1.5 d | 8 (documentos pueden empezar desde Fase 2) |
+| 10 INEGI (DENUE) en vivo | 2 d | 8 (requiere Room ya estable) |
+| 11 Mapa con OpenStreetMap | 1.5 d | 10 (comparte columnas lat/long) |
+| 12 Rutas con OpenRouteService | 1.5 d | 10 |
+| 13 GPS como origen automático | 1 d | 12 |
 
-Reparto sugerido para 3 personas: **A** = Fases 1–2 y 7.1–7.4 (datos, base de datos y lógica); **B** = Fases 3–4 y 7.5 (navegación, CRUD y ViewModel); **C** = Fases 5–6 y 7.6 (pantallas analíticas, mejoras de innovación y pruebas de persistencia); todos en 8–9.
+Reparto sugerido para 3 personas: **A** = Fases 1–2 y 7.1–7.4 (datos, base de datos y lógica); **B** = Fases 3–4 y 7.5 (navegación, CRUD y ViewModel); **C** = Fases 5–6 y 7.6 (pantallas analíticas, mejoras de innovación y pruebas de persistencia); todos en 8–9. Las Fases 10–13 son una extensión posterior a la entrega (no forman parte del cronograma de 14.5 días-persona de Etapa 1); 10 y 11 pueden paralelizarse una vez decidido el esquema de la Fase 10.4, igual que 12 y 13 entre sí una vez que exista el cliente de ORS.
 
 ## Riesgos y cómo mitigarlos
 
@@ -180,7 +314,12 @@ Reparto sugerido para 3 personas: **A** = Fases 1–2 y 7.1–7.4 (datos, base d
 | Empates mal mostrados | Estadísticas devuelven `List<Gasolinera>` de empatados, no una sola |
 | Lógica metida en composables | Funciones puras en `logic/` y revisión de código por pares |
 | Afirmar datos "en vivo" | Textos fijos de aviso y antigüedad del reporte en toda vista de saturación |
+| Cuota de INEGI/ORS agotada o token inválido | Manejo explícito del código de error, mensaje claro en la UI, sin reintentos automáticos |
+| App sin internet al usar INEGI/mapa/rutas/GPS | Cada pantalla distingue su propio estado de error de red; el resto de la app (Room) sigue funcionando sin conexión |
+| Estación de INEGI duplicada al reincorporarla | `idInegi` único + `obtenerOCrearDesdeInegi` busca antes de insertar (Fase 10.6/10.9) |
+| Permiso de ubicación denegado o GPS apagado | Mensaje específico por estado (Fase 13.3), nunca un crash; el resto de la app no depende del GPS |
+| Tile server de OSM bloquea peticiones | *User agent* configurado en osmdroid (Fase 11.1); válido para uso académico, no para producción con muchos usuarios |
 
 ## Trazabilidad requisitos → fase
 
-RF-01/03 → F4+F7 · RF-02/05 → F4+F7 · RF-04 → F1+F4+F7 · RF-06 → F2+F5 · RF-07 → F2+F5 · RF-08 → F2+F5 · RF-09/10 → F2+F5 · RF-11 → F2+F5 · RF-12 → F5 · Reglas 1–12 → F1/F2/F7 · Persistencia → F7 · Casos de prueba 1–18 → F2 (unitarios), F7 (instrumentados) y F8 (manuales) · Mejoras "Mis cargas"/"Historial de precios" → F1 (modelo) + F2 (`HistorialPrecios`) + F6 (pantallas) + F7 (tablas) · Entregables 1–7 → F9
+RF-01/03 → F4+F7 · RF-02/05 → F4+F7 · RF-04 → F1+F4+F7 · RF-06 → F2+F5 · RF-07 → F2+F5 · RF-08 → F2+F5 · RF-09/10 → F2+F5+F12 · RF-11 → F2+F5 · RF-12 → F5 · Reglas 1–12 → F1/F2/F7 · Persistencia → F7 · Casos de prueba 1–18 → F2 (unitarios), F7 (instrumentados) y F8 (manuales) · Mejoras "Mis cargas"/"Historial de precios" → F1 (modelo) + F2 (`HistorialPrecios`) + F6 (pantallas) + F7 (tablas) · Entregables 1–7 → F9 · Gasolineras reales (INEGI) → F10 · Mapa → F11 · Rutas reales → F12 · GPS → F13
