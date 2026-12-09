@@ -11,7 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.gazoapp.logic.Tiempo
 import com.example.gazoapp.model.*
 import java.util.Locale
@@ -22,10 +22,10 @@ private enum class FiltroEstado {
 
 @Composable
 fun PantallaCatalogo(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     onEditar: (Int) -> Unit,
     onDetalle: (Int) -> Unit
-) {
+)  {
 
     var busqueda by remember {
         mutableStateOf("")
@@ -51,7 +51,9 @@ fun PantallaCatalogo(
         mutableStateOf<Gasolinera?>(null)
     }
 
-    val estaciones = repositorio.gasolineras()
+    val estaciones by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val evaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
+    val reportes by viewModel.reportes.collectAsStateWithLifecycle()
 
     val estacionesFiltradas = estaciones.filter { estacion ->
 
@@ -71,8 +73,8 @@ fun PantallaCatalogo(
             FiltroEstado.INACTIVAS -> !estacion.activa
         }
 
-        val ultimoReporte = repositorio
-            .reportesDe(estacion.id)
+        val ultimoReporte = reportes
+            .filter { it.gasolineraId == estacion.id }
             .maxByOrNull { it.fechaHora }
 
         val coincideSaturacion =
@@ -360,7 +362,12 @@ fun PantallaCatalogo(
 
                     TarjetaGasolinera(
                         estacion = estacion,
-                        repositorio = repositorio,
+                        evaluaciones = evaluaciones.filter {
+                            it.gasolineraId == estacion.id
+                        },
+                        ultimoReporte = reportes
+                            .filter { it.gasolineraId == estacion.id }
+                            .maxByOrNull { it.fechaHora },
 
                         onDetalle = {
                             onDetalle(estacion.id)
@@ -401,7 +408,7 @@ fun PantallaCatalogo(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        repositorio.eliminarGasolinera(estacion.id)
+                        viewModel.eliminarGasolinera(estacion.id)
                         estacionEliminar = null
                     }
                 ) {
@@ -426,21 +433,16 @@ fun PantallaCatalogo(
 @Composable
 private fun TarjetaGasolinera(
     estacion: Gasolinera,
-    repositorio: GazoRepository,
+    evaluaciones: List<Evaluacion>,
+    ultimoReporte: ReporteSaturacion?,
     onDetalle: () -> Unit,
     onEditar: () -> Unit,
     onEliminar: () -> Unit
 ) {
 
-    val evaluaciones = repositorio.evaluacionesDe(estacion.id)
-
     val promedio = evaluaciones
         .map { it.calificacion }
         .average()
-
-    val ultimoReporte = repositorio
-        .reportesDe(estacion.id)
-        .maxByOrNull { it.fechaHora }
 
     Card(
         modifier = Modifier.fillMaxWidth()

@@ -1,4 +1,3 @@
-
 package com.example.gazoapp.ui
 
 import androidx.compose.foundation.layout.*
@@ -9,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.gazoapp.logic.HistorialPrecios
 import com.example.gazoapp.logic.TendenciaPrecio
 import com.example.gazoapp.logic.Tiempo
@@ -47,10 +46,11 @@ private fun textoTendencia(tendencia: TendenciaPrecio?): String = when (tendenci
  */
 @Composable
 fun PantallaHistorialPrecios(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraPreseleccionadaId: Int? = null
 ) {
-    val gasolineras = repositorio.gasolineras()
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val todosRegistros by viewModel.registrosPrecio.collectAsStateWithLifecycle()
 
     var estacionSeleccionadaId by remember(gasolineraPreseleccionadaId) {
         mutableStateOf(
@@ -64,7 +64,10 @@ fun PantallaHistorialPrecios(
     val estacionSeleccionada = gasolineras.find { it.id == estacionSeleccionadaId }
 
     val registros = if (estacionSeleccionada != null) {
-        repositorio.registrosPrecioDe(estacionSeleccionada.id, combustibleSeleccionado)
+        todosRegistros.filter {
+            it.gasolineraId == estacionSeleccionada.id &&
+                    it.tipoCombustible == combustibleSeleccionado
+        }
     } else {
         emptyList()
     }
@@ -96,7 +99,7 @@ fun PantallaHistorialPrecios(
         item {
             Text(
                 "Tendencia local de precios por estación y combustible, " +
-                    "generada a partir de las altas y ediciones registradas en la app.",
+                        "generada a partir de las altas y ediciones registradas en la app.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -168,8 +171,8 @@ fun PantallaHistorialPrecios(
                 item {
                     EstadoVacio(
                         "Sin historial: aún no hay suficientes registros de " +
-                            "${combustibleSeleccionado.etiqueta} para " +
-                            "${estacionSeleccionada?.nombre ?: "esta estación"}."
+                                "${combustibleSeleccionado.etiqueta} para " +
+                                "${estacionSeleccionada?.nombre ?: "esta estación"}."
                     )
                 }
 
@@ -199,7 +202,7 @@ fun PantallaHistorialPrecios(
 
                             Text(
                                 "${fila.registro.fecha.format(formateadorFechaHistorial)} " +
-                                    "(${Tiempo.descripcionAntiguedad(fila.registro.fecha)})",
+                                        "(${Tiempo.descripcionAntiguedad(fila.registro.fecha)})",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }

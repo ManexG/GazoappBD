@@ -9,14 +9,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.gazoapp.data.GazoRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.gazoapp.logic.Tiempo
 import com.example.gazoapp.model.TipoCombustible
 import java.util.Locale
 
 @Composable
 fun PantallaDetalleGasolinera(
-    repositorio: GazoRepository,
+    viewModel: GazoViewModel,
     gasolineraId: Int,
     onEditar: (Int) -> Unit,
     onEliminar: () -> Unit,
@@ -25,7 +25,11 @@ fun PantallaDetalleGasolinera(
     onVerHistorial: (Int) -> Unit = {}
 ) {
 
-    val estacion = repositorio.buscarGasolinera(gasolineraId)
+    val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
+    val todasEvaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
+    val todosReportes by viewModel.reportes.collectAsStateWithLifecycle()
+
+    val estacion = gasolineras.firstOrNull { it.id == gasolineraId }
 
     var mostrarDialogoEliminar by remember {
         mutableStateOf(false)
@@ -54,8 +58,8 @@ fun PantallaDetalleGasolinera(
     }
 
     // EVALUACIONES
-    val evaluaciones = repositorio
-        .evaluacionesDe(gasolineraId)
+    val evaluaciones = todasEvaluaciones
+        .filter { it.gasolineraId == gasolineraId }
         .sortedByDescending { it.fecha }
 
     val promedio = if (evaluaciones.isNotEmpty()) {
@@ -65,8 +69,8 @@ fun PantallaDetalleGasolinera(
     }
 
     // ÚLTIMO REPORTE
-    val ultimoReporte = repositorio
-        .reportesDe(gasolineraId)
+    val ultimoReporte = todosReportes
+        .filter { it.gasolineraId == gasolineraId }
         .maxByOrNull { it.fechaHora }
 
     Column(

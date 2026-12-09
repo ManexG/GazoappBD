@@ -12,24 +12,24 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GazoSmartApp(repositorio: GazoRepository) {
+fun GazoSmartApp(viewModel: GazoViewModel) {
 
     var pantallaActual by remember {
         mutableStateOf(Pantalla.INICIO)
     }
 
-    // ID de la gasolinera que se editará.
+
     var gasolineraEditarId by remember {
         mutableStateOf<Int?>(null)
     }
 
-    // ID de la gasolinera cuyos detalles se consultarán.
+    // aqui esta el id para ver los detalles
     var gasolineraDetalleId by remember {
         mutableStateOf<Int?>(null)
     }
 
-    // Estación preseleccionada al entrar a Mis cargas / Historial de precios
-    // desde el Detalle; null cuando se entra desde el menú principal.
+    // esta es para la estación preseleccionada al entrar a Mis cargas / Historial de precios
+
     var cargasPreseleccionId by remember {
         mutableStateOf<Int?>(null)
     }
@@ -42,8 +42,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
         pantallaActual = pantalla
     }
 
-    // Botón/gesto nativo de retroceso: vuelve a Inicio (o al Catálogo desde el
-    // formulario de alta) en vez de cerrar la app; en Inicio sí la cierra.
+    // este boton hace que vuelvas al inicio
     BackHandler(enabled = pantallaActual != Pantalla.INICIO) {
         pantallaActual = if (pantallaActual == Pantalla.FORMULARIO) Pantalla.CATALOGO else Pantalla.INICIO
     }
@@ -54,7 +53,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
 
     val scope = rememberCoroutineScope()
 
-    // PANTALLAS DEL MENÚ PRINCIPAL
+    // aqui estan todas las pnatallas del menu principal
     val opciones = listOf(
         Pantalla.INICIO,
         Pantalla.CATALOGO,
@@ -119,8 +118,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
     ) {
 
         Scaffold(
-
-            // BARRA SUPERIOR
+            // esta es la barra superior
             topBar = {
 
                 TopAppBar(
@@ -143,7 +141,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                 )
             },
 
-            // BOTÓN PARA AGREGAR GASOLINERA
+            // con este podemos agregar la gasolinera
             floatingActionButton = {
 
                 if (pantallaActual == Pantalla.CATALOGO) {
@@ -186,15 +184,14 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                     when (pantallaActual) {
 
                         Pantalla.INICIO -> PantallaInicio(
-                            repositorio = repositorio,
+                            viewModel = viewModel,
                             onNavegar = { abrirPantalla(it) }
                         )
 
-                        // CATÁLOGO
+                        // aqui se muestra todo el catalogo
                         Pantalla.CATALOGO -> {
-
                             PantallaCatalogo(
-                                repositorio = repositorio,
+                                viewModel = viewModel,
 
                                 onEditar = { id ->
                                     gasolineraEditarId = id
@@ -208,51 +205,46 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                             )
                         }
 
-                        Pantalla.COMPARADOR -> PantallaComparador(repositorio)
+                        Pantalla.COMPARADOR -> PantallaComparador(viewModel)
 
-                        Pantalla.SERVICIO -> PantallaServicio(repositorio)
+                        Pantalla.SERVICIO -> PantallaServicio(viewModel)
 
-                        Pantalla.SATURACION -> PantallaSaturacion(repositorio)
+                        Pantalla.SATURACION -> PantallaSaturacion(viewModel)
 
-                        Pantalla.CALCULADORA -> PantallaCalculadora(repositorio)
+                        Pantalla.CALCULADORA -> PantallaCalculadora(viewModel)
 
-                        Pantalla.RECOMENDACIONES -> PantallaRecomendaciones(repositorio)
+                        Pantalla.RECOMENDACIONES -> PantallaRecomendaciones(viewModel)
 
                         Pantalla.MIS_CARGAS -> PantallaMisCargas(
-                            repositorio = repositorio,
+                            viewModel = viewModel,
                             gasolineraPreseleccionadaId = cargasPreseleccionId
                         )
 
                         Pantalla.HISTORIAL_PRECIOS -> PantallaHistorialPrecios(
-                            repositorio = repositorio,
+                            viewModel = viewModel,
                             gasolineraPreseleccionadaId = historialPreseleccionId
                         )
 
-                        // FORMULARIO DE REGISTRO Y EDICIÓN
+                        // esto es para el formulario de registro y edicioon
                         Pantalla.FORMULARIO -> {
 
                             PantallaFormulario(
-                                repositorio = repositorio,
-
+                                viewModel = viewModel,
                                 gasolineraId = gasolineraEditarId,
-
                                 onGuardar = {
                                     gasolineraEditarId = null
                                     gasolineraDetalleId = null
-
                                     abrirPantalla(Pantalla.CATALOGO)
                                 },
-
                                 onCancelar = {
                                     gasolineraEditarId = null
                                     gasolineraDetalleId = null
-
                                     abrirPantalla(Pantalla.CATALOGO)
                                 }
                             )
                         }
 
-                        // DETALLES DE GASOLINERA
+                        // aqui estan los detalles de la gasolinera
                         Pantalla.DETALLE -> {
 
                             val id = gasolineraDetalleId
@@ -260,7 +252,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                             if (id != null) {
 
                                 PantallaDetalleGasolinera(
-                                    repositorio = repositorio,
+                                    viewModel = viewModel,
 
                                     gasolineraId = id,
 
@@ -270,7 +262,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                                     },
 
                                     onEliminar = {
-                                        repositorio.eliminarGasolinera(id)
+                                        viewModel.eliminarGasolinera(id)
 
                                         gasolineraDetalleId = null
                                         gasolineraEditarId = null
@@ -298,7 +290,7 @@ fun GazoSmartApp(repositorio: GazoRepository) {
                             } else {
 
                                 PantallaInicio(
-                                    repositorio = repositorio,
+                                    viewModel = viewModel,
                                     onNavegar = { abrirPantalla(it) }
                                 )
                             }
