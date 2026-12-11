@@ -1,11 +1,11 @@
 # GazoSmart ⛽
 
-**Comparador inteligente de precios, atención y tiempos de espera en gasolineras.**
-Proyecto Integrador – Etapa 1 · Aplicación Android con base de datos local (SQLite + Room).
+**Comparador inteligente de precios, atención y tiempos de espera en gasolineras — ahora con mapa, rutas en tiempo real y gasolineras reales.**
+Proyecto Integrador · Aplicación Android con base de datos local (SQLite + Room) y APIs externas (INEGI/DENUE, OpenRouteService).
 
-> ⚠️ **Aviso:** en esta etapa todos los datos son **ficticios o capturados manualmente** con fines académicos. Ningún precio, calificación o nivel de saturación es oficial, verificado ni en tiempo real. Los datos se guardan **solo en el dispositivo**, en una base de datos SQLite.
+> ⚠️ **Aviso:** las evaluaciones, reportes de saturación y precios capturados manualmente son **observaciones del usuario**, no datos oficiales ni verificados. Las gasolineras pueden provenir de una consulta en vivo al DENUE de INEGI. Todo se guarda **solo en el dispositivo**, en una base de datos SQLite.
 
-> 🚧 **Estado:** la persistencia con Room está planeada ([Fase 7 del plan](PLAN_DE_TRABAJO.md)). El código actual todavía usa arreglos en memoria, por lo que los datos se pierden al cerrar la app.
+> 🚧 **Estado:** la persistencia con Room **ya está implementada** (Etapa 1 completa). El trabajo actual (Etapa 2) agrega mapa interactivo, rutas reales y seguimiento por GPS, favoritos y gasolineras visitadas — ver [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md).
 
 ---
 
@@ -13,7 +13,7 @@ Proyecto Integrador – Etapa 1 · Aplicación Android con base de datos local (
 
 1. [Descripción y problemática](#1-descripción-y-problemática)
 2. [Objetivos](#2-objetivos)
-3. [Alcance de la Etapa 1](#3-alcance-de-la-etapa-1)
+3. [Alcance](#3-alcance)
 4. [Stack tecnológico](#4-stack-tecnológico)
 5. [Funcionalidades](#5-funcionalidades)
 6. [Pantallas](#6-pantallas)
@@ -31,13 +31,13 @@ Proyecto Integrador – Etapa 1 · Aplicación Android con base de datos local (
 
 ## 1. Descripción y problemática
 
-El precio del combustible afecta el presupuesto de quienes usan motocicletas, automóviles u otros vehículos para trabajar, estudiar o desplazarse. Entre estaciones de una misma ciudad hay diferencias de **precio, atención, limpieza y tiempo de espera**, y elegir solo el menor precio por litro puede ser engañoso si implica un desvío largo o una fila considerable.
+El precio del combustible afecta el presupuesto de quienes usan motocicletas, automóviles u otros vehículos para trabajar, estudiar o desplazarse. Entre estaciones de una misma ciudad hay diferencias de **precio, atención, limpieza y tiempo de espera**, y elegir solo el menor precio por litro puede ser engañoso si implica un desvío largo, una fila considerable o un trayecto que en realidad no es el más corto.
 
-**GazoSmart** organiza observaciones, contrasta alternativas y estima el costo económico de abastecer, **explicando los criterios** usados.
+**GazoSmart** organiza observaciones, contrasta alternativas, ubica estaciones reales en un mapa, traza la ruta hacia ellas en tiempo real desde la posición del usuario, y estima el costo económico de abastecer, **explicando los criterios** usados.
 
 ### Ejemplo del reto
 
-Se necesitan 20 L de gasolina regular y hay tres estaciones ficticias:
+Se necesitan 20 L de gasolina regular y hay tres estaciones:
 
 | Estación | Regular (MXN/L) | Desvío de ida | Espera reportada |
 |---|---|---|---|
@@ -45,34 +45,36 @@ Se necesitan 20 L de gasolina regular y hay tres estaciones ficticias:
 | B | $23.70 | 1 km | 3 min |
 | C | $24.10 | 2 km | 0 min |
 
-¿Cuál conviene considerando precio, distancia, consumo adicional y tiempo de espera? La app responde con algoritmos transparentes.
+¿Cuál conviene considerando precio, distancia, consumo adicional y tiempo de espera? La app responde con algoritmos transparentes y, si hay GPS y conexión, con la distancia y ruta reales.
 
 ## 2. Objetivos
 
-**General:** desarrollar una app móvil para el público en general que permita registrar y consultar estaciones de servicio, comparar precios, evaluar la atención, registrar saturación y calcular el costo estimado de abastecimiento y desplazamiento, usando Kotlin, Jetpack Compose y una base de datos SQLite gestionada con Room.
+**General:** desarrollar una app móvil que permita ubicar gasolineras reales en un mapa, trazar la ruta hacia ellas con seguimiento en vivo por GPS, comparar precios y atención, marcar favoritas y registrar las que se han visitado, usando Kotlin, Jetpack Compose, Room sobre SQLite y las APIs de INEGI/DENUE y OpenRouteService.
 
 **Específicos:**
 
-1. Modelar las entidades del problema con clases y objetos Kotlin.
-2. Implementar un CRUD completo y persistente de estaciones con Room sobre SQLite.
-3. Construir pantallas y navegación con Jetpack Compose y Material 3.
-4. Aplicar validaciones y reglas de negocio coherentes.
-5. Calcular precios mínimos, máximos y promedios por combustible.
-6. Registrar evaluaciones de servicio y observaciones de saturación con fecha y hora.
-7. Calcular costo de carga y costo adicional por desplazamiento.
-8. Generar recomendaciones explicables según el criterio elegido.
-9. Probar escenarios normales, extremos y de ausencia de datos.
+1. Modelar las entidades del problema con clases y objetos Kotlin, persistentes con Room.
+2. Consultar gasolineras reales en vivo (INEGI/DENUE) e incorporarlas a la base local solo cuando el usuario las usa.
+3. Mostrar las estaciones en un mapa interactivo (OpenStreetMap) con pines por favorita/visitada.
+4. Trazar una ruta real hacia una estación (OpenRouteService) y seguirla en vivo con el GPS del dispositivo.
+5. Registrar automáticamente las estaciones visitadas y permitir marcar favoritas.
+6. Aplicar validaciones y reglas de negocio coherentes; calcular precios mínimos, máximos y promedios.
+7. Registrar evaluaciones de servicio, observaciones de saturación y cargas propias con fecha y hora.
+8. Calcular costo de carga y costo adicional por desplazamiento; generar recomendaciones explicables.
+9. Probar escenarios normales, extremos y de ausencia de datos o de red/GPS.
 
-## 3. Alcance de la Etapa 1
+## 3. Alcance
 
 | Incluido | No incluido |
 |---|---|
-| Funcionamiento sin conexión | Internet y APIs |
-| Persistencia local con SQLite + Room | Bases de datos remotas o en la nube |
-| CRUD de estaciones y algoritmos reales | GPS y mapas |
-| Datos de prueba | Autenticación y sincronización |
+| Persistencia local con SQLite + Room | Backend propio o sincronización en la nube |
+| Consulta en vivo a INEGI/DENUE para estaciones reales | Autenticación o perfiles de usuario |
+| Mapa interactivo (OpenStreetMap) | Navegación turn-by-turn con indicaciones de voz |
+| Ruta real (OpenRouteService) con seguimiento en vivo por GPS | Pago o reserva de combustible |
+| Favoritos y marcado automático de gasolineras visitadas | Multiusuario / varios dispositivos |
+| Historial de cargas propias y de precios | — |
 
-La estructura de clases está pensada para facilitar su integración en etapas posteriores.
+La app funciona sin conexión para todo lo ya guardado en Room (catálogo, evaluaciones, saturación, cargas, historial); INEGI, el mapa y las rutas requieren internet.
 
 ## 4. Stack tecnológico
 
@@ -82,28 +84,35 @@ La estructura de clases está pensada para facilitar su integración en etapas p
 | UI | Jetpack Compose + Material 3 |
 | Plataforma | Android (`minSdk 24`, `targetSdk 37`) |
 | Build | Gradle (Kotlin DSL) |
-| Pruebas | JUnit, Compose UI Test |
+| Pruebas | JUnit, Compose UI Test, `MockWebServer` |
 | Almacenamiento | SQLite local mediante Room 3 (`androidx.room3`) |
 | Procesamiento de anotaciones | KSP |
 | Asincronía y estado | Corrutinas, `Flow` y `ViewModel` |
-| Dependencias adicionales | Room, driver SQLite de AndroidX y Lifecycle ViewModel/Runtime Compose |
+| Red | Retrofit + OkHttp (clientes de INEGI/DENUE y OpenRouteService) |
+| Mapa | osmdroid (OpenStreetMap) |
+| Ubicación | `LocationManager` (Android puro, sin librería adicional) |
 
 ## 5. Funcionalidades
 
 | Código | Funcionalidad | Resumen |
 |---|---|---|
-| RF-01 | Registro de estaciones | Formulario validado, ID único autogenerado, guardado en la base de datos |
-| RF-02 | Catálogo y detalle | `LazyColumn` con `Card`; indica "Sin evaluaciones" / "Sin reporte reciente" |
+| RF-01 | Registro de estaciones | Formulario validado, ID único autogenerado, guardado en Room |
+| RF-02 | Catálogo y detalle | `LazyColumn` + `Card`; filtros de combustible, estado, saturación, favoritas y visitadas |
 | RF-03 | Modificación | Actualiza el mismo registro sin duplicar ni cambiar su ID |
-| RF-04 | Eliminación | `AlertDialog` de confirmación; elimina en cascada evaluaciones, reportes, cargas y registros de precio asociados |
-| RF-05 | Búsqueda y filtros | Por nombre o municipio (sin distinguir mayúsculas); por combustible, estado y saturación |
-| RF-06 | Precios y rankings | Mínimos, máximos y promedios de regular, premium y diésel; muestra empates; excluye inactivas y precios ausentes |
+| RF-04 | Eliminación | `AlertDialog` de confirmación; elimina en cascada evaluaciones, reportes, cargas y precios asociados |
+| RF-05 | Búsqueda y filtros | Por nombre o municipio; por combustible, estado, saturación, favorita, visitada |
+| RF-06 | Precios y rankings | Mínimos, máximos y promedios de regular, premium y diésel; muestra empates |
 | RF-07 | Evaluaciones | Atención, limpieza y rapidez de 1 a 5; promedio por evaluación y general |
 | RF-08 | Saturación | Vehículos en fila, espera estimada, fecha/hora y antigüedad del reporte |
-| RF-09 | Calculadora de carga | Litros × precio, en MXN con dos decimales |
-| RF-10 | Comparador de desvíos | Costo de carga + combustible extra del desvío de ida y vuelta, ordenado por costo total |
-| RF-11 | Recomendaciones | Criterios: menor precio, menor costo estimado, mejor atención, menor espera, con explicación |
+| RF-09 | Calculadora de carga | Litros × precio; distancia declarada o distancia real (RF-14) |
+| RF-10 | Comparador de desvíos | Costo de carga + combustible extra del desvío, ordenado por costo total |
+| RF-11 | Recomendaciones | Criterios: menor precio, menor costo estimado, mejor atención, menor espera |
 | RF-12 | Panel estadístico | Totales, activas, mín/máx/promedio y estación mejor evaluada |
+| RF-13 | Búsqueda de gasolineras reales | Consulta en vivo al DENUE de INEGI; se incorpora a Room solo al seleccionarla |
+| RF-14 | Mapa interactivo | Pines por gasolinera con coordenadas; distingue favoritas y visitadas; tap → Detalle |
+| RF-15 | Ruta en tiempo real por GPS | Traza la ruta real (OpenRouteService) desde la ubicación actual y sigue el avance en vivo en el mapa |
+| RF-16 | Favoritos | Marcar/desmarcar una estación como favorita; filtro dedicado |
+| RF-17 | Gasolineras visitadas | Se marcan automáticamente al llegar por ruta GPS o registrar una carga; filtro dedicado |
 
 **Clasificación de saturación:** 0–2 vehículos = **baja** · 3–5 = **media** · 6+ = **alta**.
 
@@ -112,17 +121,22 @@ La estructura de clases está pensada para facilitar su integración en etapas p
 | Pantalla | Contenido esencial |
 |---|---|
 | Inicio | Indicadores y accesos rápidos |
-| Catálogo | Lista, búsqueda, filtros y tarjetas |
+| Catálogo | Lista, búsqueda, filtros (incluye Favoritas / Visitadas) y tarjetas |
+| Buscar en INEGI | Selector de entidad, resultados reales del DENUE; tap incorpora/navega al Detalle |
+| Mapa | Pines por gasolinera (favorita/visitada con estilo propio); traza y sigue la ruta en vivo con GPS |
 | Registro / edición | Formulario reutilizable con validaciones |
-| Comparador de precios | Regular, premium, diésel; ordenamiento y extremos |
+| Detalle | Datos, precios, evaluaciones, reportes; toggle de favorita, insignia de visitada, botón "Trazar ruta" |
+| Comparador de precios | Regular, premium, diésel; orden y extremos |
 | Servicio | Evaluaciones y promedios |
 | Saturación | Últimos reportes y niveles |
-| Calculadora | Litros, rendimiento, desvíos y costos |
+| Calculadora | Litros, rendimiento, desvíos, distancia declarada o real, costos |
 | Recomendaciones | Selección de criterio y explicación |
-| Mis cargas | Registro y lista de abastecimientos ficticios propios, con costo total |
+| Mis cargas | Registro y lista de abastecimientos propios, con costo total (marca la estación como visitada) |
 | Historial de precios | Tendencia de precio por estación y combustible a lo largo del tiempo |
 
-Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Card`, `OutlinedTextField`, `Button`, `FloatingActionButton`, `AlertDialog`. Diseño orientado a accesibilidad, claridad y uso con una sola mano.
+No hay pantallas separadas para Favoritos o Visitadas: son **filtros** del Catálogo/Mapa y un indicador en Detalle.
+
+Componentes: `ModalNavigationDrawer`, `Scaffold`, `TopAppBar`, `LazyColumn`, `Card`, `OutlinedTextField`, `Button`, `FloatingActionButton`, `AlertDialog`, `MapView` (osmdroid vía `AndroidView`).
 
 ## 7. Modelo de información
 
@@ -145,8 +159,12 @@ Gasolinera 1 ──< N Evaluacion
 | `direccion` | `String` | Obligatorio |
 | `municipio` | `String` | Obligatorio |
 | `precioRegular` / `precioPremium` / `precioDiesel` | `Double?` | > 0 si existe; al menos uno válido |
-| `distanciaDesvioIdaKm` | `Double` | ≥ 0; es una referencia declarada, **no** una distancia geográfica calculada |
+| `distanciaDesvioIdaKm` | `Double` | ≥ 0; referencia declarada, convive con la distancia real de ORS |
 | `activa` | `Boolean` | Estado de operación |
+| `idInegi` | `String?` | Único; identifica la estación real del DENUE (si aplica) |
+| `latitud` / `longitud` | `Double?` | Coordenadas para el mapa y las rutas |
+| `esFavorita` | `Boolean` | Marcado manual del usuario (default `false`) |
+| `visitada` / `fechaUltimaVisita` | `Boolean` / `Long?` | Se marca sola al llegar por ruta GPS o registrar una carga |
 
 ### Evaluación de servicio
 
@@ -156,31 +174,33 @@ Gasolinera 1 ──< N Evaluacion
 
 `id`, `gasolineraId`, `vehiculosEnEspera` (≥ 0), `esperaMinutos` (≥ 0), `fechaHora`.
 
-### Carga de combustible (mejora "Mis cargas")
+### Carga de combustible ("Mis cargas")
 
-`id`, `gasolineraId`, `tipoCombustible`, `litros` (> 0), `precioPorLitro` (> 0), `fecha`. `costoTotal` se calcula como `litros × precioPorLitro`.
+`id`, `gasolineraId`, `tipoCombustible`, `litros` (> 0), `precioPorLitro` (> 0), `fecha`. `costoTotal = litros × precioPorLitro`. Registrar una carga marca la estación como visitada.
 
-### Registro de precio (mejora "Historial de precios")
+### Registro de precio ("Historial de precios")
 
 `id`, `gasolineraId`, `tipoCombustible`, `precio` (> 0), `fecha`. Se genera al dar de alta una estación o al modificar uno de sus precios.
 
-> Evaluaciones, reportes, cargas y registros de precio se vinculan al **ID estable** de la gasolinera mediante una llave foránea (`gasolineraId`) con eliminación en cascada.
+> Evaluaciones, reportes, cargas y registros de precio se vinculan al **ID estable** de la gasolinera mediante llave foránea (`gasolineraId`) con eliminación en cascada.
 
-**Tipos en la base de datos:** todas las entidades usan un `id` autogenerado como llave primaria; las fechas se guardan como `Long` mediante un convertidor, los `enum` como texto y los precios ausentes como `NULL`. Los valores calculados (`costoTotal`, calificación, nivel de saturación) no se almacenan.
+**Tipos en la base de datos:** `id` autogenerado como llave primaria; fechas como `Long` vía convertidor; `enum` como texto; precios y coordenadas ausentes como `NULL`. Los valores calculados (`costoTotal`, calificación, nivel de saturación) no se almacenan.
 
 ## 8. Fórmulas y algoritmos
 
 | Cálculo | Expresión |
 |---|---|
 | Costo de carga | `litros × precio por litro` |
-| Distancia extra total | `desvío de ida × 2` |
+| Distancia extra total (declarada) | `desvío de ida × 2` |
+| Distancia real (si hay GPS/internet) | respuesta de OpenRouteService entre la ubicación actual y la estación |
 | Litros consumidos en desvío | `distancia extra total / rendimiento (km/L)` |
 | Costo extra de desvío | `litros consumidos × precio por litro` |
 | **Costo total estimado** | `costo de carga + costo extra de desvío` |
 | Promedio de precios | `suma de precios válidos / cantidad de estaciones válidas` |
 | Calificación de una evaluación | `(atención + limpieza + rapidez) / 3` |
+| Detección de llegada (ruta en vivo) | se marca "visitada" cuando la distancia GPS al destino baja de un umbral (≈ 50 m) en lecturas consecutivas |
 
-**Supuestos y limitaciones (se muestran en la interfaz):** el desvío se recorre de ida y vuelta, el rendimiento es constante y se usa el precio de la propia estación. No se consideran desgaste, peajes ni valor del tiempo.
+**Supuestos y limitaciones (se muestran en la interfaz):** el desvío declarado se recorre de ida y vuelta con rendimiento constante; la distancia/ruta real depende de cobertura de ORS y señal de GPS. No se consideran desgaste, peajes ni valor del tiempo.
 
 **Promedio por estación:** primero se calcula la calificación de cada evaluación y luego se promedian. Una estación sin evaluaciones **no** recibe cero.
 
@@ -191,40 +211,46 @@ Gasolinera 1 ──< N Evaluacion
 3. Nombre, dirección y municipio son obligatorios; al menos un combustible con precio válido.
 4. No se aceptan precios, litros ni rendimiento ≤ 0; distancias y esperas no pueden ser negativas.
 5. Solo se comparan estaciones **activas** que ofrecen el combustible seleccionado.
-6. No se crean evaluaciones ni reportes para estaciones inexistentes.
+6. No se crean evaluaciones, reportes ni cargas para estaciones inexistentes.
 7. La eliminación requiere confirmación y no deja datos huérfanos.
 8. Los empates de precio o calificación se muestran correctamente.
 9. Cada reporte de saturación indica cuándo se capturó; uno antiguo no representa el estado actual.
-10. La app distingue entre datos ficticios, observaciones del usuario y resultados calculados.
-11. Se manejan tablas vacías, errores de escritura, campos inválidos y ausencia de resultados sin cierres inesperados.
-12. Los datos se guardan localmente y se conservan entre ejecuciones; no hay sincronización propia ni garantía de respaldo, y borrar los datos de la app los elimina.
-13. Los datos de prueba se cargan una sola vez, al crear la base de datos.
+10. La app distingue entre datos ficticios/manuales, datos reales de INEGI y resultados calculados; nunca afirma que un precio u observación es oficial.
+11. Se manejan tablas vacías, errores de escritura/red, permisos de ubicación denegados y ausencia de resultados sin cierres inesperados.
+12. Los datos se guardan localmente; no hay sincronización propia ni respaldo, y borrar los datos de la app los elimina.
+13. Una gasolinera de INEGI solo se guarda en Room cuando el usuario la selecciona (`idInegi` único evita duplicados).
+14. El GPS y el mapa son opcionales: ninguna función que dependa de Room (catálogo, evaluaciones, cargas) requiere ubicación ni internet.
 
 ## 10. Arquitectura y estructura del proyecto
 
-Se separan **modelos**, **acceso a datos**, **lógica de cálculo** y **componentes de interfaz**, evitando concentrar la lógica en un solo composable. Las consultas de Room se exponen como `Flow` y el `ViewModel` las convierte en estado observable para que la UI nunca quede desactualizada. Las operaciones de base de datos no se ejecutan en el hilo principal.
+Se separan **modelos**, **acceso a datos** (Room + clientes de red + ubicación), **lógica de cálculo** y **componentes de interfaz**. Las consultas de Room se exponen como `Flow` y el `ViewModel` las convierte en estado observable. Las operaciones de base de datos y de red no se ejecutan en el hilo principal.
 
 ```
-UI (Compose) → GazoViewModel → GazoRepository → DAOs de Room → SQLite
+UI (Compose) → GazoViewModel → RepositorioGazoRoom → DAOs de Room → SQLite
+                              ↘ ClienteInegi / ClienteOrs (Retrofit) → APIs externas
+                              ↘ ProveedorUbicacion (LocationManager) → GPS
 ```
 
 ```
 app/src/main/java/com/example/gazoapp/
-├── model/        Entidades de Room: Gasolinera, Evaluacion, ReporteSaturacion,
-│                 CargaCombustible, RegistroPrecio; enums
+├── model/        Entidades de Room: Gasolinera (+idInegi, lat/long, favorita,
+│                 visitada), Evaluacion, ReporteSaturacion, CargaCombustible,
+│                 RegistroPrecio; enums
 ├── data/         Repositorio y datos de prueba
-│   └── local/        Base de datos, DAOs y convertidores
-├── logic/        Validaciones, estadísticas, costos, recomendador
+│   ├── local/        Base de datos (v2), DAOs y convertidores
+│   ├── remote/       ClienteInegi, ClienteOrs, DTOs
+│   └── location/      ProveedorUbicacion
+├── logic/        Validaciones, estadísticas, costos, recomendador, seguimiento de ruta
 ├── ui/
 │   ├── theme/        Color, Type, Theme
 │   ├── components/   Tarjetas, diálogos, campos reutilizables
-│   ├── screens/      Pantallas de la app
+│   ├── screens/      Pantallas de la app (incluye Mapa y Buscar en INEGI)
 │   └── GazoViewModel
 ├── GazoApplication.kt
 └── MainActivity.kt
 ```
 
-> La estructura mostrada es la planeada; las carpetas se irán creando conforme avance el desarrollo (ver [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md)).
+> Ver el detalle fase por fase en [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md).
 
 ## 11. Casos de prueba mínimos
 
@@ -248,17 +274,28 @@ app/src/main/java/com/example/gazoapp/
 | 16 | Manejar la base de datos vacía |
 | 17 | Solicitar recomendación de atención o espera sin datos suficientes |
 | 18 | Cerrar y reabrir la app: los cambios se conservan y los datos de prueba no se duplican |
+| 19 | Seleccionar un resultado de INEGI dos veces: la segunda no duplica la estación (`idInegi` único) |
+| 20 | Mapa sin ninguna gasolinera con coordenadas no truena; muestra el contador "sin ubicación" |
+| 21 | Simular la llegada por GPS a una estación y verificar que queda marcada como visitada |
+| 22 | Marcar/desmarcar una estación como favorita y verificar el filtro "Favoritas" |
+| 23 | Negar el permiso de ubicación: la app muestra el mensaje correspondiente sin cerrarse |
 
 ## 12. Reto de innovación
 
-**Mejoras elegidas:**
+**Etapa 1:**
 
-- **Mis cargas:** registro de abastecimientos ficticios del usuario (estación, combustible, litros, precio y fecha), con costo total calculado y un historial personal de gasto.
-- **Historial de precios:** cada alta o cambio de precio de una estación genera un `RegistroPrecio` con fecha; permite mostrar la tendencia local (sube/baja) de un combustible en una estación a lo largo del tiempo.
+- **Mis cargas:** registro de abastecimientos del usuario (estación, combustible, litros, precio y fecha), con costo total calculado y un historial personal de gasto.
+- **Historial de precios:** cada alta o cambio de precio de una estación genera un `RegistroPrecio` con fecha; muestra la tendencia (sube/baja) de un combustible en una estación a lo largo del tiempo.
+
+**Etapa 2 (foco actual):**
+
+- **Mapa interactivo + ruta en tiempo real:** las gasolineras reales (INEGI) se ubican en un mapa OSM; al elegir destino, se traza la ruta real (OpenRouteService) desde la posición GPS y se sigue el avance en vivo.
+- **Gasolineras visitadas:** se marcan solas al llegar por la ruta GPS o al registrar una carga, sin pedirle al usuario un paso extra.
+- **Favoritos:** marcado manual para encontrar rápido las estaciones de preferencia, con su propio filtro en Catálogo y Mapa.
 
 ## 13. Instalación y ejecución
 
-**Requisitos:** Android Studio (versión reciente con soporte para SDK 37), JDK 11+ y un emulador o dispositivo con Android 7.0 (API 24) o superior.
+**Requisitos:** Android Studio (versión reciente con soporte para SDK 37), JDK 11+, un emulador o dispositivo con Android 7.0 (API 24) o superior, y tokens propios de INEGI y OpenRouteService en `local.properties` para las funciones de mapa/rutas/búsqueda real (el resto de la app funciona sin ellos).
 
 ```bash
 git clone https://github.com/ManexG/GazoappBD.git
@@ -297,16 +334,17 @@ Para correr las pruebas instrumentadas (incluidas las de base de datos), con un 
 
 - [ ] Proyecto completo de Android Studio con código compilable
 - [ ] APK de depuración instalable y funcional
-- [ ] Documento breve de diseño (problema social, clases, esquema de la base de datos, reglas de negocio, navegación)
-- [ ] Explicación de algoritmos (mínimos, máximos, promedios, costos, recomendaciones)
+- [ ] Documento breve de diseño (problema social, clases, esquema de la base de datos, reglas de negocio, navegación, integración con INEGI/ORS/GPS)
+- [ ] Explicación de algoritmos (mínimos, máximos, promedios, costos, recomendaciones, detección de llegada)
 - [ ] Evidencia de pruebas con entradas y resultados esperados/obtenidos
-- [ ] Capturas de las pantallas principales
-- [ ] Demostración en emulador o dispositivo y defensa técnica
+- [ ] Capturas de las pantallas principales, incluyendo Mapa con ruta trazada y filtros de Favoritas/Visitadas
+- [ ] Demostración en emulador o dispositivo (con ubicación simulada) y defensa técnica
 
 ## 15. Documentación adicional
 
-- [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md): fases, cronograma, reparto y riesgos.
+- [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md): fases, cronograma y riesgos.
+- [DIAGRAMA_BD.md](DIAGRAMA_BD.md): diagramas Mermaid del esquema de base de datos.
 
 ---
 
-_Proyecto académico · GazoSmart · Etapa 1_
+_Proyecto académico · GazoSmart_
