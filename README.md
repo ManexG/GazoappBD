@@ -5,7 +5,7 @@ Proyecto Integrador · Aplicación Android con base de datos local (SQLite + Roo
 
 > ⚠️ **Aviso:** las evaluaciones, reportes de saturación y precios capturados manualmente son **observaciones del usuario**, no datos oficiales ni verificados. Las gasolineras pueden provenir de una consulta en vivo al DENUE de INEGI. Todo se guarda **solo en el dispositivo**, en una base de datos SQLite.
 
-> 🚧 **Estado:** la persistencia con Room **ya está implementada** (Etapa 1 completa). El trabajo actual (Etapa 2) agrega mapa interactivo, rutas reales y seguimiento por GPS, favoritos y gasolineras visitadas — ver [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md).
+> 🚧 **Estado:** la persistencia con Room **ya está implementada** (Etapa 1 completa). El trabajo actual (Etapa 2) agrega mapa interactivo, rutas reales con recálculo dinámico y seguimiento por GPS, detección de carga de gasolina, favoritos y gasolineras visitadas — ver [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md).
 
 ---
 
@@ -56,12 +56,13 @@ Se necesitan 20 L de gasolina regular y hay tres estaciones:
 1. Modelar las entidades del problema con clases y objetos Kotlin, persistentes con Room.
 2. Consultar gasolineras reales en vivo (INEGI/DENUE) e incorporarlas a la base local solo cuando el usuario las usa.
 3. Mostrar las estaciones en un mapa interactivo (OpenStreetMap) con pines por favorita/visitada.
-4. Trazar una ruta real hacia una estación (OpenRouteService) y seguirla en vivo con el GPS del dispositivo.
+4. Trazar una ruta real hacia una estación (OpenRouteService) y seguirla en vivo con el GPS del dispositivo, recalculándola si el usuario se desvía.
 5. Registrar automáticamente las estaciones visitadas y permitir marcar favoritas.
 6. Aplicar validaciones y reglas de negocio coherentes; calcular precios mínimos, máximos y promedios.
 7. Registrar evaluaciones de servicio, observaciones de saturación y cargas propias con fecha y hora.
 8. Calcular costo de carga y costo adicional por desplazamiento; generar recomendaciones explicables.
 9. Probar escenarios normales, extremos y de ausencia de datos o de red/GPS.
+10. Estimar si se cargó gasolina según el tiempo de permanencia junto a una estación y confirmarlo con el usuario.
 
 ## 3. Alcance
 
@@ -72,7 +73,8 @@ Se necesitan 20 L de gasolina regular y hay tres estaciones:
 | Mapa interactivo (OpenStreetMap) | Navegación turn-by-turn con indicaciones de voz |
 | Ruta real (OpenRouteService) con seguimiento en vivo por GPS | Pago o reserva de combustible |
 | Favoritos y marcado automático de gasolineras visitadas | Multiusuario / varios dispositivos |
-| Historial de cargas propias y de precios | — |
+| Historial de cargas propias y de precios | Tráfico en vivo |
+| Ruta alterna dinámica y detección de carga (con la app en pantalla) | Ubicación en segundo plano |
 
 La app funciona sin conexión para todo lo ya guardado en Room (catálogo, evaluaciones, saturación, cargas, historial); INEGI, el mapa y las rutas requieren internet.
 
@@ -113,6 +115,8 @@ La app funciona sin conexión para todo lo ya guardado en Room (catálogo, evalu
 | RF-15 | Ruta en tiempo real por GPS | Traza la ruta real (OpenRouteService) desde la ubicación actual y sigue el avance en vivo en el mapa |
 | RF-16 | Favoritos | Marcar/desmarcar una estación como favorita; filtro dedicado |
 | RF-17 | Gasolineras visitadas | Se marcan automáticamente al llegar por ruta GPS o registrar una carga; filtro dedicado |
+| RF-18 | Ruta alterna dinámica | Si el usuario se desvía, pide una ruta nueva desde su posición; botón "Otra ruta" para elegir alternativas |
+| RF-19 | Detección de carga | Mide la permanencia junto a una estación y pregunta si se cargó gasolina; nunca registra sola |
 
 **Clasificación de saturación:** 0–2 vehículos = **baja** · 3–5 = **media** · 6+ = **alta**.
 
@@ -123,7 +127,7 @@ La app funciona sin conexión para todo lo ya guardado en Room (catálogo, evalu
 | Inicio | Indicadores y accesos rápidos |
 | Catálogo | Lista, búsqueda, filtros (incluye Favoritas / Visitadas) y tarjetas |
 | Buscar en INEGI | Selector de entidad, resultados reales del DENUE; tap incorpora/navega al Detalle |
-| Mapa | Pines por gasolinera (favorita/visitada con estilo propio); traza y sigue la ruta en vivo con GPS |
+| Mapa | Pines por gasolinera (favorita/visitada con estilo propio); traza, sigue y recalcula la ruta en vivo con GPS; botón "Otra ruta" |
 | Registro / edición | Formulario reutilizable con validaciones |
 | Detalle | Datos, precios, evaluaciones, reportes; toggle de favorita, insignia de visitada, botón "Trazar ruta" |
 | Comparador de precios | Regular, premium, diésel; orden y extremos |
@@ -220,6 +224,8 @@ Gasolinera 1 ──< N Evaluacion
 12. Los datos se guardan localmente; no hay sincronización propia ni respaldo, y borrar los datos de la app los elimina.
 13. Una gasolinera de INEGI solo se guarda en Room cuando el usuario la selecciona (`idInegi` único evita duplicados).
 14. El GPS y el mapa son opcionales: ninguna función que dependa de Room (catálogo, evaluaciones, cargas) requiere ubicación ni internet.
+15. La ruta se recalcula solo ante un desvío confirmado (más de 75 m en 2 lecturas con precisión ≤ 50 m) y con al menos 30 s entre solicitudes; si falla, se conserva la anterior.
+16. Una permanencia de 3 a 20 min junto a una estación (entra a ≤ 50 m, sale a > 80 m) es solo una carga probable: se registra únicamente si el usuario la confirma y captura litros y precio.
 
 ## 10. Arquitectura y estructura del proyecto
 
@@ -240,7 +246,7 @@ app/src/main/java/com/example/gazoapp/
 │   ├── local/        Base de datos (v2), DAOs y convertidores
 │   ├── remote/       ClienteInegi, ClienteOrs, DTOs
 │   └── location/      ProveedorUbicacion
-├── logic/        Validaciones, estadísticas, costos, recomendador, seguimiento de ruta
+├── logic/        Validaciones, estadísticas, costos, recomendador, seguimiento de ruta, detección de carga
 ├── ui/
 │   ├── theme/        Color, Type, Theme
 │   ├── components/   Tarjetas, diálogos, campos reutilizables
@@ -279,6 +285,8 @@ app/src/main/java/com/example/gazoapp/
 | 21 | Simular la llegada por GPS a una estación y verificar que queda marcada como visitada |
 | 22 | Marcar/desmarcar una estación como favorita y verificar el filtro "Favoritas" |
 | 23 | Negar el permiso de ubicación: la app muestra el mensaje correspondiente sin cerrarse |
+| 24 | Simular un desvío de la ruta: se pide una ruta nueva; una sola lectura o una imprecisa no la dispara |
+| 25 | Simular permanencia junto a una estación: un paso rápido no pregunta; una permanencia válida pregunta y no registra nada sin confirmación |
 
 ## 12. Reto de innovación
 
@@ -289,7 +297,8 @@ app/src/main/java/com/example/gazoapp/
 
 **Etapa 2 (foco actual):**
 
-- **Mapa interactivo + ruta en tiempo real:** las gasolineras reales (INEGI) se ubican en un mapa OSM; al elegir destino, se traza la ruta real (OpenRouteService) desde la posición GPS y se sigue el avance en vivo.
+- **Mapa interactivo + ruta en tiempo real:** las gasolineras reales (INEGI) se ubican en un mapa OSM; al elegir destino, se traza la ruta real (OpenRouteService) desde la posición GPS, se sigue el avance en vivo y se recalcula si el usuario se desvía.
+- **Detección de carga de gasolina:** por el tiempo de permanencia junto a una estación, la app pregunta si se cargó y abre Mis cargas.
 - **Gasolineras visitadas:** se marcan solas al llegar por la ruta GPS o al registrar una carga, sin pedirle al usuario un paso extra.
 - **Favoritos:** marcado manual para encontrar rápido las estaciones de preferencia, con su propio filtro en Catálogo y Mapa.
 
@@ -335,7 +344,7 @@ Para correr las pruebas instrumentadas (incluidas las de base de datos), con un 
 - [ ] Proyecto completo de Android Studio con código compilable
 - [ ] APK de depuración instalable y funcional
 - [ ] Documento breve de diseño (problema social, clases, esquema de la base de datos, reglas de negocio, navegación, integración con INEGI/ORS/GPS)
-- [ ] Explicación de algoritmos (mínimos, máximos, promedios, costos, recomendaciones, detección de llegada)
+- [ ] Explicación de algoritmos (mínimos, máximos, promedios, costos, recomendaciones, detección de llegada, desvío de ruta y detección de carga)
 - [ ] Evidencia de pruebas con entradas y resultados esperados/obtenidos
 - [ ] Capturas de las pantallas principales, incluyendo Mapa con ruta trazada y filtros de Favoritas/Visitadas
 - [ ] Demostración en emulador o dispositivo (con ubicación simulada) y defensa técnica

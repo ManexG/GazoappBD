@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1980 1000" width="1980" height="1000" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#1b2a41" flood-opacity=".16"/></filter>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#e6edf7"/></linearGradient></defs>
+<style>.th{font-size:20px;font-weight:700;fill:#fff;letter-spacing:.5px}.ts{font-size:12px;fill:#ffffffcc}
+.c{font-size:15px;font-weight:600;fill:#1b2a41}.t{font-size:13px;fill:#5b6b82;font-family:Consolas,monospace}
+.k{font-size:11px;font-weight:700}.PK{fill:#d97706}.FK{fill:#1f6feb}.UQ{fill:#8250df}.lb{font-size:11px;font-weight:700}</style>
+<rect width="1980" height="1000" fill="url(#bg)"/>
+<text x="150" y="80" style="font-size:36px;font-weight:800;fill:#1b2a41">GazoSmart · Diagrama de base de datos</text>
+<text x="150" y="110" style="font-size:16px;fill:#5b6b82">Room · gazosmart.db · 5 tablas, todas dependen de GASOLINERA (borrado en cascada)</text>
+<rect x="790" y="200" width="340" height="454" rx="14" fill="#fff" stroke="#1f6feb" stroke-width="2" filter="url(#sh)"/>
+<path d="M790,256 V214 a14,14 0 0 1 14,-14 H1116 a14,14 0 0 1 14,14 V256 Z" fill="#1f6feb"/>
+<text x="808" y="226" class="th">GASOLINERA</text>
+<text x="808" y="245" class="ts">tabla padre</text>
+<text x="806" y="276" class="k PK">PK</text>
+<text x="842" y="276" class="c">id</text>
+<text x="1114" y="276" class="t" text-anchor="end">int · autoGenerate</text>
+<rect x="792" y="286" width="336" height="30" fill="#f5f7fa"/>
+<text x="842" y="306" class="c">nombre</text>
+<text x="1114" y="306" class="t" text-anchor="end">string</text>
+<text x="842" y="336" class="c">marca</text>
+<text x="1114" y="336" class="t" text-anchor="end">string</text>
+<rect x="792" y="346" width="336" height="30" fill="#f5f7fa"/>
+<text x="842" y="366" class="c">direccion</text>
+<text x="1114" y="366" class="t" text-anchor="end">string</text>
+<text x="842" y="396" class="c">municipio</text>
+<text x="1114" y="396" class="t" text-anchor="end">string</text>
+<rect x="792" y="406" width="336" height="30" fill="#f5f7fa"/>
+<text x="842" y="426" class="c">precioRegular</text>
+<text x="1114" y="426" class="t" text-anchor="end">double?</text>
+<text x="842" y="456" class="c">precioPremium</text>
+<text x="1114" y="456" class="t" text-anchor="end">double?</text>
+<rect x="792" y="466" width="336" height="30" fill="#f5f7fa"/>
+<text x="842" y="486" class="c">precioDiesel</text>
+<text x="1114" y="486" class="t" text-anchor="end">double?</text>
+<text x="842" y="516" class="c">distanciaDesvioIdaKm</text>
+<text x="1114" y="516" class="t" text-anchor="end">double</text>
+<rect x="792" y="526" width="336" height="30" fill="#f5f7fa"/>
+<text x="842" y="546" class="c">activa</text>
+<text x="1114" y="546" class="t" text-anchor="end">boolean</text>
+<rect x="792" y="556" width="336" height="30" fill="#fff4e0"/>
+<text x="806" y="576" class="k UQ">UQ</text>
+<text x="842" y="576" class="c">idInegi</text>
+<text x="1114" y="576" class="t" text-anchor="end">string? · NUEVO v2</text>
+<rect x="792" y="586" width="336" height="30" fill="#fff4e0"/>
+<text x="842" y="606" class="c">latitud</text>
+<text x="1114" y="606" class="t" text-anchor="end">double? · NUEVO v2</text>
+<rect x="792" y="616" width="336" height="30" fill="#fff4e0"/>
+<text x="842" y="636" class="c">longitud</text>
+<text x="1114" y="636" class="t" text-anchor="end">double? · NUEVO v2</text>
+<rect x="150" y="170" width="340" height="274" rx="14" fill="#fff" stroke="#2da44e" stroke-width="2" filter="url(#sh)"/>
+<path d="M150,226 V184 a14,14 0 0 1 14,-14 H476 a14,14 0 0 1 14,14 V226 Z" fill="#2da44e"/>
+<text x="168" y="196" class="th">EVALUACION</text>
+<text x="168" y="215" class="ts">1 gasolinera → N evaluaciones</text>
+<text x="166" y="246" class="k PK">PK</text>
+<text x="202" y="246" class="c">id</text>
+<text x="474" y="246" class="t" text-anchor="end">int</text>
+<rect x="152" y="256" width="336" height="30" fill="#f5f7fa"/>
+<text x="166" y="276" class="k FK">FK</text>
+<text x="202" y="276" class="c">gasolineraId</text>
+<text x="474" y="276" class="t" text-anchor="end">int · indexado</text>
+<text x="202" y="306" class="c">atencion</text>
+<text x="474" y="306" class="t" text-anchor="end">int</text>
+<rect x="152" y="316" width="336" height="30" fill="#f5f7fa"/>
+<text x="202" y="336" class="c">limpieza</text>
+<text x="474" y="336" class="t" text-anchor="end">int</text>
+<text x="202" y="366" class="c">rapidez</text>
+<text x="474" y="366" class="t" text-anchor="end">int</text>
+<rect x="152" y="376" width="336" height="30" fill="#f5f7fa"/>
+<text x="202" y="396" class="c">comentario</text>
+<text x="474" y="396" class="t" text-anchor="end">string?</text>
+<text x="202" y="426" class="c">fecha</text>
+<text x="474" y="426" class="t" text-anchor="end">datetime</text>
+<rect x="150" y="520" width="340" height="214" rx="14" fill="#fff" stroke="#d97706" stroke-width="2" filter="url(#sh)"/>
+<path d="M150,576 V534 a14,14 0 0 1 14,-14 H476 a14,14 0 0 1 14,14 V576 Z" fill="#d97706"/>
+<text x="168" y="546" class="th">REPORTE_SATURACION</text>
+<text x="168" y="565" class="ts">1 gasolinera → N reportes</text>
+<text x="166" y="596" class="k PK">PK</text>
+<text x="202" y="596" class="c">id</text>
+<text x="474" y="596" class="t" text-anchor="end">int</text>
+<rect x="152" y="606" width="336" height="30" fill="#f5f7fa"/>
+<text x="166" y="626" class="k FK">FK</text>
+<text x="202" y="626" class="c">gasolineraId</text>
+<text x="474" y="626" class="t" text-anchor="end">int · indexado</text>
+<text x="202" y="656" class="c">vehiculosEnEspera</text>
+<text x="474" y="656" class="t" text-anchor="end">int</text>
+<rect x="152" y="666" width="336" height="30" fill="#f5f7fa"/>
+<text x="202" y="686" class="c">esperaMinutos</text>
+<text x="474" y="686" class="t" text-anchor="end">int</text>
+<text x="202" y="716" class="c">fechaHora</text>
+<text x="474" y="716" class="t" text-anchor="end">datetime</text>
+<rect x="1330" y="170" width="340" height="244" rx="14" fill="#fff" stroke="#8250df" stroke-width="2" filter="url(#sh)"/>
+<path d="M1330,226 V184 a14,14 0 0 1 14,-14 H1656 a14,14 0 0 1 14,14 V226 Z" fill="#8250df"/>
+<text x="1348" y="196" class="th">CARGA_COMBUSTIBLE</text>
+<text x="1348" y="215" class="ts">1 gasolinera → N cargas</text>
+<text x="1346" y="246" class="k PK">PK</text>
+<text x="1382" y="246" class="c">id</text>
+<text x="1654" y="246" class="t" text-anchor="end">int</text>
+<rect x="1332" y="256" width="336" height="30" fill="#f5f7fa"/>
+<text x="1346" y="276" class="k FK">FK</text>
+<text x="1382" y="276" class="c">gasolineraId</text>
+<text x="1654" y="276" class="t" text-anchor="end">int · indexado</text>
+<text x="1382" y="306" class="c">tipoCombustible</text>
+<text x="1654" y="306" class="t" text-anchor="end">enum</text>
+<rect x="1332" y="316" width="336" height="30" fill="#f5f7fa"/>
+<text x="1382" y="336" class="c">litros</text>
+<text x="1654" y="336" class="t" text-anchor="end">double</text>
+<text x="1382" y="366" class="c">precioPorLitro</text>
+<text x="1654" y="366" class="t" text-anchor="end">double</text>
+<rect x="1332" y="376" width="336" height="30" fill="#f5f7fa"/>
+<text x="1382" y="396" class="c">fecha</text>
+<text x="1654" y="396" class="t" text-anchor="end">datetime</text>
+<rect x="1330" y="520" width="340" height="214" rx="14" fill="#fff" stroke="#d1344f" stroke-width="2" filter="url(#sh)"/>
+<path d="M1330,576 V534 a14,14 0 0 1 14,-14 H1656 a14,14 0 0 1 14,14 V576 Z" fill="#d1344f"/>
+<text x="1348" y="546" class="th">REGISTRO_PRECIO</text>
+<text x="1348" y="565" class="ts">1 gasolinera → N precios</text>
+<text x="1346" y="596" class="k PK">PK</text>
+<text x="1382" y="596" class="c">id</text>
+<text x="1654" y="596" class="t" text-anchor="end">int</text>
+<rect x="1332" y="606" width="336" height="30" fill="#f5f7fa"/>
+<text x="1346" y="626" class="k FK">FK</text>
+<text x="1382" y="626" class="c">gasolineraId</text>
+<text x="1654" y="626" class="t" text-anchor="end">int · indexado</text>
+<text x="1382" y="656" class="c">tipoCombustible</text>
+<text x="1654" y="656" class="t" text-anchor="end">enum</text>
+<rect x="1332" y="666" width="336" height="30" fill="#f5f7fa"/>
+<text x="1382" y="686" class="c">precio</text>
+<text x="1654" y="686" class="t" text-anchor="end">double</text>
+<text x="1382" y="716" class="c">fecha</text>
+<text x="1654" y="716" class="t" text-anchor="end">datetime</text>
+<rect x="1700" y="400" width="220" height="130" rx="14" fill="#f3eefc" stroke="#8250df" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1810" y="430" class="th" text-anchor="middle" style="fill:#5a2fa8;font-size:17px">TipoCombustible</text>
+<text x="1810" y="450" class="ts" text-anchor="middle" style="fill:#7a5cc0">enum (guardado como texto)</text>
+<text x="1810" y="478" class="c" text-anchor="middle" style="font-size:14px">REGULAR</text>
+<text x="1810" y="498" class="c" text-anchor="middle" style="font-size:14px">PREMIUM</text>
+<text x="1810" y="518" class="c" text-anchor="middle" style="font-size:14px">DIESEL</text>
+<path d="M790,310 C640.0,310 640.0,271.0 490,271.0" fill="none" stroke="#2da44e" stroke-width="2.5"/>
+<path d="M490,271.0 l14,-8 M490,271.0 l14,8 M490,271.0 l14,0" stroke="#2da44e" stroke-width="2.5" fill="none"/>
+<path d="M778,302 v16" stroke="#2da44e" stroke-width="2.5"/>
+<rect x="594.0" y="278.5" width="92" height="22" rx="11" fill="#fff" stroke="#2da44e"/><text x="640.0" y="294.5" class="lb" text-anchor="middle" style="fill:#2da44e">CASCADE</text>
+<path d="M790,450 C640.0,450 640.0,621.0 490,621.0" fill="none" stroke="#d97706" stroke-width="2.5"/>
+<path d="M490,621.0 l14,-8 M490,621.0 l14,8 M490,621.0 l14,0" stroke="#d97706" stroke-width="2.5" fill="none"/>
+<path d="M778,442 v16" stroke="#d97706" stroke-width="2.5"/>
+<rect x="594.0" y="523.5" width="92" height="22" rx="11" fill="#fff" stroke="#d97706"/><text x="640.0" y="539.5" class="lb" text-anchor="middle" style="fill:#d97706">CASCADE</text>
+<path d="M1130,310 C1230.0,310 1230.0,271.0 1330,271.0" fill="none" stroke="#8250df" stroke-width="2.5"/>
+<path d="M1330,271.0 l-14,-8 M1330,271.0 l-14,8 M1330,271.0 l-14,0" stroke="#8250df" stroke-width="2.5" fill="none"/>
+<path d="M1142,302 v16" stroke="#8250df" stroke-width="2.5"/>
+<rect x="1184.0" y="278.5" width="92" height="22" rx="11" fill="#fff" stroke="#8250df"/><text x="1230.0" y="294.5" class="lb" text-anchor="middle" style="fill:#8250df">CASCADE</text>
+<path d="M1130,450 C1230.0,450 1230.0,621.0 1330,621.0" fill="none" stroke="#d1344f" stroke-width="2.5"/>
+<path d="M1330,621.0 l-14,-8 M1330,621.0 l-14,8 M1330,621.0 l-14,0" stroke="#d1344f" stroke-width="2.5" fill="none"/>
+<path d="M1142,442 v16" stroke="#d1344f" stroke-width="2.5"/>
+<rect x="1184.0" y="523.5" width="92" height="22" rx="11" fill="#fff" stroke="#d1344f"/><text x="1230.0" y="539.5" class="lb" text-anchor="middle" style="fill:#d1344f">CASCADE</text>
+<path d="M1670,301.0 C1710,301.0 1660,465 1700,465" fill="none" stroke="#8250df" stroke-width="1.8" stroke-dasharray="6 4"/>
+<path d="M1670,651.0 C1710,651.0 1660,465 1700,465" fill="none" stroke="#8250df" stroke-width="1.8" stroke-dasharray="6 4"/>
+<g transform="translate(150,860)" style="font-size:14px;fill:#1b2a41">
+<rect width="1680" height="90" rx="14" fill="#fff" stroke="#d0d9e6"/>
+<text x="24" y="32" class="k PK" style="font-size:14px">PK</text><text x="52" y="32">Clave primaria</text>
+<text x="200" y="32" class="k FK" style="font-size:14px">FK</text><text x="228" y="32">Clave foránea → GASOLINERA.id (indexada, ON DELETE CASCADE)</text>
+<text x="730" y="32" class="k UQ" style="font-size:14px">UQ</text><text x="758" y="32">Índice único</text>
+<text x="24" y="64" style="font-size:14px">? = nullable</text>
+<rect x="150" y="48" width="22" height="22" rx="4" fill="#fff4e0" stroke="#d97706"/><text x="182" y="64">Columna planificada v2 (Migration 1→2: idInegi, latitud, longitud)</text>
+<text x="750" y="64">Relación 1 ─┤├─ N (pata de gallo = muchos)</text>
+<text x="1180" y="64">Línea punteada: enum, no es tabla</text>
+</g>
+</svg>

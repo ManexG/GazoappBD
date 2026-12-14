@@ -2,7 +2,7 @@
 
 **Estado actual:** Etapa 1 completa (persistencia con Room sobre SQLite; ver resumen abajo). **Nuevo enfoque (Etapa 2):** se deja en segundo plano la mayoría de las actividades de la versión original sin base de datos, y el esfuerzo se concentra en **mapa interactivo, trazado de ruta en tiempo real con GPS, registro de gasolineras visitadas, favoritos e historial de cargas**, todo sobre APIs reales (INEGI/DENUE y OpenRouteService) y Room. Kotlin + Compose + Material3, minSdk 24.
 
-Fases activas: **10** (INEGI en vivo), **11** (mapa OSM), **12** (rutas ORS), **13** (GPS + seguimiento en vivo, ampliada), **14** (favoritos, nueva) y **15** (gasolineras visitadas, nueva). Estas fases **revierten dos decisiones de la Etapa 1**: se retira el sembrado ficticio de `DatosPrueba` y se levanta la regla "sin GPS en esta etapa" (ver "Decisiones de arquitectura").
+Fases activas: **10** (INEGI en vivo), **11** (mapa OSM), **12** (rutas ORS), **13** (GPS + seguimiento en vivo, ampliada), **14** (favoritos, nueva), **15** (gasolineras visitadas, nueva) y **16** (detección de carga de gasolina, nueva). La Fase 13 incluye además el recálculo dinámico de ruta. Estas fases **revierten dos decisiones de la Etapa 1**: se retira el sembrado ficticio de `DatosPrueba` y se levanta la regla "sin GPS en esta etapa" (ver "Decisiones de arquitectura").
 
 ## Decisiones de arquitectura (fijadas en Etapa 1, vigentes)
 
@@ -15,7 +15,7 @@ Fases activas: **10** (INEGI en vivo), **11** (mapa OSM), **12** (rutas ORS), **
 - **Fechas:** `LocalDateTime` ↔ `Long` vía convertidor; los `enum` como texto.
 - **Separación:** `model/` (entidades), `logic/` (funciones puras), `data/` (BD, DAOs, repositorio, clientes de red, ubicación), `ui/` (screens, components, theme, ViewModel).
 
-### Revisiones vigentes (Fases 10–15)
+### Revisiones vigentes (Fases 10–16)
 
 - **Datos iniciales:** se retira el sembrado ficticio de `GazoDatabase.Callback.onCreate`. Room arranca vacío; la fuente de gasolineras es la consulta en vivo a INEGI/DENUE (Fase 10) más el registro manual. `DatosPrueba.sembrar` queda solo como fixture de tests.
 - **GPS:** se levanta la regla "sin GPS en esta etapa". El GPS se usa como origen de ruta (Fase 12/13) **y** para el seguimiento en vivo del trayecto (Fase 13 ampliada) y para marcar automáticamente una estación como visitada al llegar (Fase 15).
@@ -40,8 +40,8 @@ Construida sobre arreglos en memoria y migrada después a Room. Se deja como bas
 | 5 | Pantallas analíticas: Inicio, Comparador, Servicio, Saturación, Calculadora, Recomendaciones | ✅ |
 | 6 | Mis cargas + Historial de precios (reto de innovación Etapa 1) | ✅ |
 | 7 | Migración completa a Room/SQLite (entidades, DAOs, repositorio, pruebas instrumentadas) | ✅ |
-| 8 | Pruebas y pulido (18 casos del README, accesibilidad) | ⬜ pendiente de cerrar, baja prioridad frente a Fases 10–15 |
-| 9 | Entregables de Etapa 1 (APK, documento de diseño) | ⬜ pendiente de cerrar, baja prioridad frente a Fases 10–15 |
+| 8 | Pruebas y pulido (18 casos del README, accesibilidad) | ⬜ pendiente de cerrar, baja prioridad frente a Fases 10–16 |
+| 9 | Entregables de Etapa 1 (APK, documento de diseño) | ⬜ pendiente de cerrar, baja prioridad frente a Fases 10–16 |
 
 Pendientes menores heredados (no bloquean Etapa 2): distinguir "cargando" de "sin datos", deshabilitar botones mientras se guarda, aviso de datos ficticios en pantalla.
 
@@ -49,7 +49,7 @@ Pendientes menores heredados (no bloquean Etapa 2): distinguir "cargando" de "si
 
 **Etapa 1 (ya entregadas):** Mis cargas, Historial de precios — ver Fase 6.
 
-**Etapa 2 (foco actual):** Mapa interactivo con seguimiento GPS en tiempo real, Favoritos, Gasolineras visitadas. Reutilizan el mismo patrón de columnas sobre `Gasolinera` (sin tablas nuevas) y las pantallas/componentes ya existentes (Catálogo, Detalle, Mapa).
+**Etapa 2 (foco actual):** Mapa interactivo con seguimiento GPS en tiempo real, Favoritos, Gasolineras visitadas, ruta alterna dinámica y detección de carga. Reutilizan el mismo patrón de columnas sobre `Gasolinera` (sin tablas nuevas) y las pantallas/componentes ya existentes (Catálogo, Detalle, Mapa).
 
 ## Estructura de paquetes
 
@@ -64,7 +64,8 @@ com.example.gazoapp
 │   ├── remote/    (F10/F12) ClienteInegi, ClienteOrs, DTOs de ambas APIs
 │   └── location/  (F13) ProveedorUbicacion
 ├── logic/    Validaciones, Estadisticas, Costos, Recomendador, HistorialPrecios,
-│             SeguimientoRuta (F13: progreso y detección de llegada)
+│             SeguimientoRuta (F13: progreso, desvío y llegada),
+│             DeteccionCarga (F16: permanencia junto a una estación)
 ├── ui/
 │   ├── theme/
 │   ├── components/  TarjetaGasolinera (+estrella favorita, insignia "visitada"),
@@ -120,7 +121,11 @@ Levanta la regla "sin GPS en esta etapa". El GPS da el origen de la ruta **y** a
 - [ ] Permiso `ACCESS_FINE_LOCATION`; flujo con `rememberLauncherForActivityResult`; cubrir concedido/denegado/denegado permanentemente.
 - [ ] `ProveedorUbicacion` (`data/location/`) sobre `LocationManager`, expuesto como `Flow<Ubicacion>` vía `callbackFlow`; maneja primera lectura lenta y timeout sin señal.
 - [ ] El ViewModel usa la ubicación actual como origen al llamar a ORS (Fase 12) cuando el usuario elige una estación destino.
-- [ ] **Seguimiento en vivo:** mientras la ruta está activa, `ProveedorUbicacion` sigue emitiendo; el Mapa mueve el marcador de posición y recalcula el tramo restante de la polilínea sin pedir una ruta nueva a ORS en cada emisión (solo si la desviación respecto a la ruta supera un umbral).
+- [ ] **Seguimiento en vivo:** mientras la ruta está activa, `ProveedorUbicacion` sigue emitiendo; el Mapa mueve el marcador de posición y recorta el tramo ya recorrido de la polilínea sin pedir una ruta nueva a ORS en cada emisión (para eso ver el recálculo dinámico).
+- [ ] **Recálculo dinámico (ruta alterna):** si la posición queda a más de 75 m de la polilínea en 2 lecturas consecutivas (con `accuracy` ≤ 50 m), pedir a ORS una ruta nueva desde la posición actual al mismo destino y reemplazar la anterior, actualizando distancia y tiempo. Mínimo 30 s entre solicitudes para cuidar la cuota.
+- [ ] Si el recálculo falla (sin internet, cuota, sin ruta posible): conservar la ruta anterior, avisar "Sin ruta nueva" y reintentar en la siguiente desviación, pasados los 30 s.
+- [ ] Botón "Otra ruta": pide `alternative_routes` a ORS desde la posición actual y deja elegir (cubre calles cerradas que la app no puede detectar; ORS no informa tráfico en vivo).
+- [ ] Unit tests de `SeguimientoRuta`: distancia a la polilínea, 2 lecturas consecutivas, lectura imprecisa ignorada, intervalo mínimo.
 - [ ] **Detección de llegada:** cuando la distancia al destino baja de un umbral (p. ej. 50 m), se dispara `obtenerOCrearDesdeInegi`/marcado de visita (Fase 15) automáticamente.
 - [ ] Botón "Trazar ruta desde mi ubicación" en Detalle/Mapa: permiso → ubicación → ORS → distancia/tiempo/polilínea → seguimiento en vivo.
 - [ ] Mensaje específico por falla: permiso denegado, GPS apagado, sin señal, sin internet para ORS.
@@ -142,18 +147,31 @@ Levanta la regla "sin GPS en esta etapa". El GPS da el origen de la ruta **y** a
 - [ ] UI: insignia "Visitada el …" en Detalle/tarjeta; filtro "Visitadas" en Catálogo y Mapa (pin con otro color).
 - [ ] Test: registrar una carga marca `visitada = true`; llegar por ruta GPS (simulado) también la marca.
 
-## Cronograma resumido (foco Etapa 2, ≈ 7.5 días-persona sobre la base de Etapa 1)
+### Fase 16 – Detección de carga de gasolina (nueva, 1 día)
+
+Estima si el usuario cargó gasolina midiendo cuánto tiempo permanece junto a una estación. Es una **suposición**: la app siempre pregunta antes de registrar nada.
+
+- [ ] `logic/DeteccionCarga` (función pura): con lecturas (posición, hora) guarda la hora de entrada al acercarse a ≤ 50 m de una estación con coordenadas y la de salida al alejarse a > 80 m (el margen evita entradas/salidas falsas por ruido del GPS). Ignora lecturas con `accuracy` > 50 m.
+- [ ] Permanencia entre 3 y 20 min = carga probable. Menos = pasó de largo o semáforo; más = estacionado o en otra actividad. Umbrales como constantes, a calibrar en campo.
+- [ ] Vigila todas las estaciones de Room con coordenadas (no solo el destino), mientras el seguimiento GPS está activo.
+- [ ] Al salir con carga probable: diálogo "¿Cargaste gasolina en X?". "Sí" abre Mis cargas con estación y hora prellenadas (litros, combustible y precio los captura el usuario; guardar marca la visita, Fase 15). "No" lo descarta. Nunca se crea una `CargaCombustible` automática.
+- [ ] Alcance: funciona con la app en pantalla (mantener la pantalla encendida durante el seguimiento). No se pide ubicación en segundo plano; si al salir de la app se pierde la sesión, no hay detección.
+- [ ] Sin cambios de esquema: la entrada/salida vive en memoria.
+- [ ] Unit tests con lecturas simuladas: paso rápido, permanencia válida, permanencia larga, ruido en el borde del radio, lectura imprecisa.
+
+## Cronograma resumido (foco Etapa 2, ≈ 10 días-persona sobre la base de Etapa 1)
 
 | Fase | Duración | Dependencias |
 |---|---|---|
 | 10 INEGI (DENUE) en vivo | 2 d | Etapa 1 completa |
 | 11 Mapa con OpenStreetMap | 1.5 d | 10 (comparte lat/long) |
 | 12 Rutas con OpenRouteService | 1.5 d | 10 |
-| 13 GPS: origen + seguimiento en vivo | 1.5 d | 11, 12 |
+| 13 GPS: origen, seguimiento y recálculo dinámico | 2 d | 11, 12 |
 | 14 Favoritos | 1 d | 10 (misma migración de esquema) — paralelizable con 11–13 |
 | 15 Gasolineras visitadas | 1 d | 13 (llegada por GPS) y Fase 6 (Mis cargas) |
+| 16 Detección de carga de gasolina | 1 d | 13 (ubicación) y 15 |
 
-Fases 8 y 9 (pulido y entregables de Etapa 1) quedan pendientes pero sin bloquear el inicio de 10–15; se recomienda cerrarlas junto con la documentación final de Etapa 2.
+Fases 8 y 9 (pulido y entregables de Etapa 1) quedan pendientes pero sin bloquear el inicio de 10–16; se recomienda cerrarlas junto con la documentación final de Etapa 2.
 
 ## Riesgos y cómo mitigarlos
 
@@ -167,7 +185,9 @@ Fases 8 y 9 (pulido y entregables de Etapa 1) quedan pendientes pero sin bloquea
 | Tile server de OSM bloquea peticiones | *User agent* configurado en osmdroid; válido para uso académico |
 | Seguimiento en vivo agota la batería o pide ruta a ORS en cada emisión de GPS | Recalcular solo si la desviación supera un umbral; liberar `ProveedorUbicacion` al salir del Mapa/Detalle |
 | Falsos positivos de "llegada" por imprecisión del GPS | Umbral de distancia conservador (p. ej. 50 m) y exigir que se mantenga en 2 lecturas consecutivas |
+| Recálculos en cadena por GPS impreciso (túneles, edificios) | Filtrar por `accuracy`, 2 lecturas consecutivas y mínimo 30 s entre solicitudes |
+| Carga detectada que no ocurrió (tienda, taller, tráfico junto a la estación) o carga real no detectada | Siempre confirmar con el usuario; registro manual en Mis cargas sigue disponible |
 
 ## Trazabilidad requisitos → fase
 
-RF-01 a RF-12 (CRUD, filtros, precios, evaluaciones, saturación, calculadora, recomendaciones, panel) → Etapa 1 (F1–F7) · Gasolineras reales (INEGI) → F10 · Mapa → F11 · Rutas reales → F12 · GPS y seguimiento en vivo → F13 · Favoritos → F14 · Gasolineras visitadas → F15 · Mis cargas / Historial de precios → F1+F2+F6 (Etapa 1, vigentes)
+RF-01 a RF-12 (CRUD, filtros, precios, evaluaciones, saturación, calculadora, recomendaciones, panel) → Etapa 1 (F1–F7) · Gasolineras reales (INEGI) → F10 · Mapa → F11 · Rutas reales → F12 · GPS y seguimiento en vivo → F13 · Favoritos → F14 · Gasolineras visitadas → F15 · Ruta alterna dinámica → F13 · Detección de carga → F16 · Mis cargas / Historial de precios → F1+F2+F6 (Etapa 1, vigentes)
