@@ -156,13 +156,13 @@ Levanta la regla "sin GPS en esta etapa". El GPS da el origen de la ruta **y** a
 
 Estima si el usuario cargó gasolina midiendo cuánto tiempo permanece junto a una estación. Es una **suposición**: la app siempre pregunta antes de registrar nada.
 
-- [ ] `logic/DeteccionCarga` (función pura): con lecturas (posición, hora) guarda la hora de entrada al acercarse a ≤ 50 m de una estación con coordenadas y la de salida al alejarse a > 80 m (el margen evita entradas/salidas falsas por ruido del GPS). Ignora lecturas con `accuracy` > 50 m.
-- [ ] Permanencia entre 3 y 20 min = carga probable. Menos = pasó de largo o semáforo; más = estacionado o en otra actividad. Umbrales como constantes, a calibrar en campo.
-- [ ] Vigila todas las estaciones de Room con coordenadas (no solo el destino), mientras el seguimiento GPS está activo.
-- [ ] Al salir con carga probable: diálogo "¿Cargaste gasolina en X?". "Sí" abre Mis cargas con estación y hora prellenadas (litros, combustible y precio los captura el usuario; guardar marca la visita, Fase 15). "No" lo descarta. Nunca se crea una `CargaCombustible` automática.
-- [ ] Alcance: funciona con la app en pantalla (mantener la pantalla encendida durante el seguimiento). No se pide ubicación en segundo plano; si al salir de la app se pierde la sesión, no hay detección.
+- [x] `logic/DeteccionCarga` (función pura): con lecturas (posición, hora) guarda la hora de entrada al acercarse a ≤ 50 m de una estación con coordenadas y la de salida al alejarse a > 80 m (el margen evita entradas/salidas falsas por ruido del GPS). Ignora lecturas con `accuracy` > 50 m.
+- [x] Permanencia entre 3 y 20 min = carga probable. Menos = pasó de largo o semáforo; más = estacionado o en otra actividad. Umbrales como constantes, a calibrar en campo.
+- [x] Vigila todas las estaciones de Room con coordenadas (no solo el destino), mientras el seguimiento GPS está activo.
+- [~] (diálogo y estación prellenada hechos; **falta prellenar la hora**) Al salir con carga probable: diálogo "¿Cargaste gasolina en X?". "Sí" abre Mis cargas con estación y hora prellenadas (litros, combustible y precio los captura el usuario; guardar marca la visita, Fase 15). "No" lo descarta. Nunca se crea una `CargaCombustible` automática.
+- [ ] (**pendiente: mantener la pantalla encendida durante el seguimiento**) Alcance: funciona con la app en pantalla (mantener la pantalla encendida durante el seguimiento). No se pide ubicación en segundo plano; si al salir de la app se pierde la sesión, no hay detección.
 - [ ] Sin cambios de esquema: la entrada/salida vive en memoria.
-- [ ] Unit tests con lecturas simuladas: paso rápido, permanencia válida, permanencia larga, ruido en el borde del radio, lectura imprecisa.
+- [x] Unit tests con lecturas simuladas: paso rápido, permanencia válida, permanencia larga, ruido en el borde del radio, lectura imprecisa.
 
 ## Cronograma resumido (foco Etapa 2, ≈ 10 días-persona sobre la base de Etapa 1)
 

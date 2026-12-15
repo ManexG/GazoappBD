@@ -222,7 +222,13 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
                             )
                         }
 
-                        Pantalla.MAPA -> PantallaMapa(viewModel = viewModel)
+                        Pantalla.MAPA -> PantallaMapa(
+                            viewModel = viewModel,
+                            onCargaConfirmada = { id ->
+                                cargasPreseleccionId = id
+                                abrirPantalla(Pantalla.MIS_CARGAS)
+                            }
+                        )
 
                         Pantalla.BUSCAR_INEGI -> BuscarInegi(
                             viewModel = viewModel,

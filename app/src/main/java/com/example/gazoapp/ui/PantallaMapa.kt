@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.example.gazoapp.logic.DeteccionCarga
 import com.example.gazoapp.logic.EstadoSeguimiento
 import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.Ubicacion
@@ -34,7 +35,9 @@ private const val PRECISION_MAXIMA_METROS = 50f
 @Composable
 fun PantallaMapa(
     viewModel: GazoViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Recibe el id de la estación donde el usuario confirmó que cargó gasolina. */
+    onCargaConfirmada: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -58,6 +61,10 @@ fun PantallaMapa(
     var estacionSeleccionada by remember { mutableStateOf<Gasolinera?>(null) }
     // La primera vez que hay estaciones con ubicación, la cámara las encuadra.
     var enfocado by remember { mutableStateOf(false) }
+
+    val detector = remember { DeteccionCarga() }
+    val gasolinerasActuales by rememberUpdatedState(gasolineras)
+    var cargaProbable by remember { mutableStateOf<DeteccionCarga.CargaProbable?>(null) }
 
     val solicitarPermiso = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -216,6 +223,12 @@ fun PantallaMapa(
                 }
                 centrarPrimeraLectura = false
 
+                val coordenadas = gasolinerasActuales
+                    .filter { it.activa && it.latitud != null && it.longitud != null }
+                    .associate { it.id to Ubicacion(it.latitud!!, it.longitud!!) }
+                detector.procesar(lectura, System.currentTimeMillis(), coordenadas)
+                    ?.let { cargaProbable = it }
+
                 mapView.invalidate()
             }
         }
@@ -253,6 +266,22 @@ fun PantallaMapa(
             mapView.onPause()
             mapView.onDetach()
         }
+    }
+
+    cargaProbable?.let { carga ->
+        val nombre = gasolineras.find { it.id == carga.estacionId }?.nombre ?: "la estación"
+        AlertDialog(
+            onDismissRequest = { cargaProbable = null },
+            title = { Text("¿Cargaste gasolina?") },
+            text = { Text("Estuviste un rato en $nombre. Si cargaste, registra los litros y el precio.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    cargaProbable = null
+                    onCargaConfirmada(carga.estacionId)
+                }) { Text("Sí, registrar") }
+            },
+            dismissButton = { TextButton(onClick = { cargaProbable = null }) { Text("No") } }
+        )
     }
 
     Column(
