@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.example.gazoapp.model.ResultadoInegi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,6 +26,10 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
     // aqui esta el id para ver los detalles
     var gasolineraDetalleId by remember {
         mutableStateOf<Int?>(null)
+    }
+
+    var detalleInegi by remember {
+        mutableStateOf<ResultadoInegi?>(null)
     }
 
     // esta es para la estación preseleccionada al entrar a Mis cargas / Historial de precios
@@ -56,6 +61,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
     val opciones = listOf(
         Pantalla.INICIO,
         Pantalla.CATALOGO,
+        Pantalla.MAPA,
+        Pantalla.BUSCAR_INEGI,
         Pantalla.COMPARADOR,
         Pantalla.SERVICIO,
         Pantalla.SATURACION,
@@ -141,30 +148,39 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
             },
 
             // con este podemos agregar la gasolinera
-            floatingActionButton = {
+            bottomBar = {
 
                 if (pantallaActual == Pantalla.CATALOGO) {
 
-                    ExtendedFloatingActionButton(
-
-                        onClick = {
-                            gasolineraEditarId = null
-                            gasolineraDetalleId = null
-
-                            abrirPantalla(Pantalla.FORMULARIO)
-                        },
-
-                        text = {
-                            Text("Agregar gasolinera")
-                        },
-
-                        icon = {
-                            Text(
-                                "+",
-                                style = MaterialTheme.typography.headlineSmall
+                    Surface(
+                        tonalElevation = 4.dp,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            ExtendedFloatingActionButton(
+                                onClick = {
+                                    gasolineraEditarId = null
+                                    gasolineraDetalleId = null
+                                    abrirPantalla(Pantalla.FORMULARIO)
+                                },
+                                text = {
+                                    Text("Agregar gasolinera")
+                                },
+                                icon = {
+                                    Text(
+                                        "+",
+                                        style = MaterialTheme.typography.headlineSmall
+                                    )
+                                }
                             )
                         }
-                    )
+                    }
                 }
             }
 
@@ -202,6 +218,32 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
                                     abrirPantalla(Pantalla.DETALLE)
                                 }
                             )
+                        }
+
+                        Pantalla.MAPA -> PantallaMapa(viewModel = viewModel)
+
+                        Pantalla.BUSCAR_INEGI -> BuscarInegi(
+                            viewModel = viewModel,
+                            onVerDetalle = { resultado ->
+                                viewModel.seleccionarInegi(resultado) { idLocal ->
+                                    detalleInegi = resultado
+                                    gasolineraDetalleId = idLocal
+                                    abrirPantalla(Pantalla.DETALLE_INEGI)
+                                }
+                            }
+                        )
+
+                        Pantalla.DETALLE_INEGI -> {
+                            val detalle = detalleInegi
+
+                            if (detalle != null) {
+                                PantallaDetalleInegi(
+                                    resultado = detalle,
+                                    onRegresar = {
+                                        abrirPantalla(Pantalla.BUSCAR_INEGI)
+                                    }
+                                )
+                            }
                         }
 
                         Pantalla.COMPARADOR -> PantallaComparador(viewModel)

@@ -2,6 +2,7 @@
 package com.example.gazoapp.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,8 @@ import com.example.gazoapp.model.TipoCombustible
 import com.example.gazoapp.ui.components.CampoNumerico
 import com.example.gazoapp.ui.components.EstadoVacio
 import java.time.format.DateTimeFormatter
+import java.time.Duration
+import java.time.LocalDateTime
 
 private fun textoExtremo(resultado: ResultadoExtremo?): String {
     if (resultado == null) return "Sin datos"
@@ -41,7 +44,7 @@ private fun textoExtremo(resultado: ResultadoExtremo?): String {
 private fun textoPromedio(promedio: Double?): String =
     if (promedio == null) "Sin datos" else "$%.2f".format(promedio)
 
-/** Panel estadístico (RF-12): totales, mín/máx/promedio por combustible y mejor evaluada. */
+/** Panel principal de GazoSmart */
 @Composable
 fun PantallaInicio(
     viewModel: GazoViewModel,
@@ -49,8 +52,15 @@ fun PantallaInicio(
 ) {
     val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
     val evaluaciones by viewModel.evaluaciones.collectAsStateWithLifecycle()
+
     val activas = gasolineras.count { it.activa }
-    val mejorEvaluada = Estadisticas.estacionMejorEvaluada(gasolineras, evaluaciones)
+    val favoritas = gasolineras.count { it.esFavorita }
+    val visitadas = gasolineras.count { it.visitada }
+
+    val mejorEvaluada = Estadisticas.estacionMejorEvaluada(
+        gasolineras, evaluaciones
+    )
+
     val promedioMejorEvaluada = mejorEvaluada?.let {
         Estadisticas.promedioEvaluacionesDeEstacion(it.id, evaluaciones)
     }
@@ -59,148 +69,474 @@ fun PantallaInicio(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            "Bienvenido a GazoSmart",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        // Encabezado
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Hola, bienvenido!",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
 
-        Text(
-            "Compara precios, atención y tiempos de espera " +
-                    "para elegir una gasolinera."
-        )
+            Text(
+                "GazoSmart",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Encuentra mejores precios y elige dónde cargar combustible.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Resumen general
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Gasolineras registradas",
+                    "Tus estaciones",
+                    color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.titleMedium
                 )
-                Text("${gasolineras.size} en total, $activas activas")
+
+                Text(
+                    "${gasolineras.size}",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
+
+                Text(
+                    "$activas estaciones activas",
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
             }
         }
+
+        // Indicadores
+        Text(
+            "Resumen de actividad",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ResumenInicio("★", "Favoritas", favoritas, Modifier.weight(1f))
+            ResumenInicio("✓", "Visitadas", visitadas, Modifier.weight(1f))
+            ResumenInicio("●", "Activas", activas, Modifier.weight(1f))
+        }
+
+        // Precios
+        Text(
+            "Precios del combustible",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+        )
 
         TipoCombustible.entries.forEach { tipo ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text(tipo.etiqueta, style = MaterialTheme.typography.titleMedium)
-                    Text("Mínimo: ${textoExtremo(Estadisticas.precioMinimo(gasolineras, tipo))}")
-                    Text("Máximo: ${textoExtremo(Estadisticas.precioMaximo(gasolineras, tipo))}")
+                    Text(
+                        tipo.etiqueta,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+
+                    HorizontalDivider()
+
+                    Text("Precio mínimo: ${textoExtremo(Estadisticas.precioMinimo(gasolineras, tipo))}")
+                    Text("Precio máximo: ${textoExtremo(Estadisticas.precioMaximo(gasolineras, tipo))}")
                     Text("Promedio: ${textoPromedio(Estadisticas.precioPromedio(gasolineras, tipo))}")
                 }
             }
         }
 
+        // Mejor evaluada
+        Text(
+            "Mejor estación evaluada",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+        )
+
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Estación mejor evaluada", style = MaterialTheme.typography.titleMedium)
                 if (mejorEvaluada != null && promedioMejorEvaluada != null) {
-                    Text(mejorEvaluada.nombre)
-                    Text("Promedio de evaluación: %.2f sobre 5".format(promedioMejorEvaluada))
+                    Text(
+                        "★ ${mejorEvaluada.nombre}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+
+                    Text(
+                        "%.2f / 5".format(promedioMejorEvaluada),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 } else {
-                    Text("Sin datos suficientes")
+                    Text("Todavía no hay evaluaciones suficientes.")
                 }
             }
         }
 
-        Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium)
+        // Accesos rápidos
+        Text(
+            "¿Qué deseas hacer?",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+        )
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { onNavegar(Pantalla.CATALOGO) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Ver catálogo de gasolineras") }
+        Button(
+            onClick = { onNavegar(Pantalla.CATALOGO) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Ver gasolineras")
+        }
 
-            OutlinedButton(
-                onClick = { onNavegar(Pantalla.COMPARADOR) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Comparar precios") }
+        OutlinedButton(
+            onClick = { onNavegar(Pantalla.MAPA) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Explorar mapa")
+        }
 
-            OutlinedButton(
-                onClick = { onNavegar(Pantalla.CALCULADORA) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Calcular costo de carga") }
+        OutlinedButton(
+            onClick = { onNavegar(Pantalla.COMPARADOR) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Comparar precios")
+        }
 
-            OutlinedButton(
-                onClick = { onNavegar(Pantalla.RECOMENDACIONES) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Pedir una recomendación") }
+        OutlinedButton(
+            onClick = { onNavegar(Pantalla.CALCULADORA) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Calcular carga")
+        }
+
+        OutlinedButton(
+            onClick = { onNavegar(Pantalla.RECOMENDACIONES) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Ver recomendaciones")
+        }
+
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun ResumenInicio(
+    icono: String,
+    titulo: String,
+    cantidad: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(icono, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "$cantidad",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+            Text(
+                titulo,
+                style = MaterialTheme.typography.labelMedium
+            )
         }
     }
 }
 
 
+
+
+
 /** Comparador de precios (RF-06): orden ascendente, extremos y empates, excluyendo inactivas/sin precio. */
+
 @Composable
 fun PantallaComparador(viewModel: GazoViewModel) {
-    var tipoSeleccionado by remember { mutableStateOf(TipoCombustible.REGULAR) }
+    var tipoSeleccionado by remember {
+        mutableStateOf(TipoCombustible.REGULAR)
+    }
 
     val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
-    val minimo = Estadisticas.precioMinimo(gasolineras, tipoSeleccionado)
-    val maximo = Estadisticas.precioMaximo(gasolineras, tipoSeleccionado)
-    val elegibles = gasolineras
-        .filter { it.activa && it.precioPorTipo(tipoSeleccionado) != null }
-        .sortedBy { it.precioPorTipo(tipoSeleccionado) }
+    val cargas by viewModel.cargas.collectAsStateWithLifecycle()
+
+    val ahora = LocalDateTime.now()
+
+    val ultimasCargas = cargas
+        .filter { it.tipoCombustible == tipoSeleccionado }
+        .groupBy { it.gasolineraId }
+        .mapValues { (_, registros) ->
+            registros.maxByOrNull { it.fecha }!!
+        }
+
+    val elegibles = gasolineras.mapNotNull { estacion ->
+        if (!estacion.activa) return@mapNotNull null
+
+        val precioCatalogo = estacion.precioPorTipo(tipoSeleccionado)
+        val ultimaCarga = ultimasCargas[estacion.id]
+
+        val precio = precioCatalogo ?: ultimaCarga?.precioPorLitro
+        ?: return@mapNotNull null
+
+        Triple(
+            estacion,
+            precio,
+            if (precioCatalogo == null) ultimaCarga else null
+        )
+    }.sortedBy { it.second }
+
+    val minimo = elegibles.minOfOrNull { it.second }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Comparador de precios", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Ahorra en cada carga",
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TipoCombustible.entries.forEach { tipo ->
-                FilterChip(
-                    selected = tipo == tipoSeleccionado,
-                    onClick = { tipoSeleccionado = tipo },
-                    label = { Text(tipo.etiqueta) }
+        Text(
+            "Comparador de precios",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Text(
+            "Compara precios y descubre cuánto puedes ahorrar.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Tipo de combustible",
+                    style = MaterialTheme.typography.titleMedium
                 )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TipoCombustible.entries.forEach { tipo ->
+                        FilterChip(
+                            selected = tipo == tipoSeleccionado,
+                            onClick = { tipoSeleccionado = tipo },
+                            label = { Text(tipo.etiqueta) }
+                        )
+                    }
+                }
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Estaciones disponibles",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+
+            Text(
+                "${elegibles.size}",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         if (elegibles.isEmpty()) {
-            EstadoVacio("No hay estaciones activas con precio de ${tipoSeleccionado.etiqueta} disponible")
+            EstadoVacio(
+                "No hay precios disponibles para ${tipoSeleccionado.etiqueta}."
+            )
         } else {
+            val mejor = elegibles.first()
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                shape = MaterialTheme.shapes.extraLarge,
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "Mejor precio de referencia",
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+
+                    Text(
+                        "$%.2f/L".format(mejor.second),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+
+                    Text(
+                        mejor.first.nombre,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                items(elegibles) { gasolinera ->
-                    val precio = gasolinera.precioPorTipo(tipoSeleccionado)!!
-                    val esMinimo = minimo?.estaciones?.contains(gasolinera) == true
-                    val esMaximo = maximo?.estaciones?.contains(gasolinera) == true
+                items(
+                    elegibles,
+                    key = { it.first.id }
+                ) { resultado ->
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    val estacion = resultado.first
+                    val precio = resultado.second
+                    val cargaReferencia = resultado.third
+
+                    val esMejor = precio == minimo
+
+                    val dias = cargaReferencia?.let {
+                        Duration.between(it.fecha, ahora).toDays().coerceAtLeast(0)
+                    }
+
+                    val antiguedad = when {
+                        cargaReferencia == null -> "Precio de catálogo"
+                        dias == 0L -> "Registrado hoy"
+                        dias == 1L -> "Hace 1 día"
+                        else -> "Hace $dias días"
+                    }
+
+                    val advertencia = dias != null && dias > 7
+
+                    val diferencia = precio - mejor.second
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(gasolinera.nombre, style = MaterialTheme.typography.titleMedium)
-                                Text("$%.2f".format(precio), style = MaterialTheme.typography.titleMedium)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        estacion.nombre,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+
+                                    Text(
+                                        estacion.municipio,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+
+                                Text(
+                                    "$%.2f/L".format(precio),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-                            Text(gasolinera.municipio)
-                            if (esMinimo) {
-                                Text("Precio mínimo", color = MaterialTheme.colorScheme.primary)
+
+                            HorizontalDivider()
+
+                            Text(
+                                antiguedad,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (advertencia)
+                                    MaterialTheme.colorScheme.error
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (cargaReferencia != null) {
+                                Text(
+                                    "Tu última carga: " +
+                                            cargaReferencia.fecha.format(
+                                                DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                                            ),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
-                            if (esMaximo) {
-                                Text("Precio máximo", color = MaterialTheme.colorScheme.error)
+
+                            if (advertencia) {
+                                Text(
+                                    "Este dato tiene más de 7 días. " +
+                                            "Comprueba el precio antes de acudir.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            if (esMejor) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        "★ Mejor precio",
+                                        modifier = Modifier.padding(8.dp),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    "Está $%.2f/L por encima del mejor precio".format(diferencia),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -209,6 +545,7 @@ fun PantallaComparador(viewModel: GazoViewModel) {
         }
     }
 }
+
 
 private val formateadorFecha = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
@@ -269,10 +606,16 @@ private fun ListaEstacionesServicio(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Evaluaciones de servicio", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Evaluaciones de servicio",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         if (gasolineras.isEmpty()) {
             EstadoVacio("No hay gasolineras registradas todavía")
@@ -287,7 +630,10 @@ private fun ListaEstacionesServicio(
 
                     Card(
                         onClick = { onSeleccionar(gasolinera.id) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -322,13 +668,18 @@ private fun DetalleServicioEstacion(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onVolver) { Text("←", style = MaterialTheme.typography.headlineSmall) }
-            Text(estacion?.nombre ?: "Estación", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                estacion?.nombre ?: "Estación",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
         }
 
         if (estacion == null) {
@@ -338,7 +689,12 @@ private fun DetalleServicioEstacion(
                 .filter { it.gasolineraId == gasolineraId }
             val promedio = Estadisticas.promedioEvaluaciones(evaluaciones)
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -357,7 +713,12 @@ private fun DetalleServicioEstacion(
             }
 
             evaluaciones.sortedByDescending { it.fecha }.forEach { evaluacion ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -400,15 +761,17 @@ private fun FormularioEvaluacionServicio(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancelar) { Text("←", style = MaterialTheme.typography.headlineSmall) }
             Text(
                 "Nueva evaluación" + (estacion?.let { " · ${it.nombre}" } ?: ""),
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
             )
         }
 
@@ -527,10 +890,16 @@ private fun ListaEstacionesSaturacion(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Reportes de saturación", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Reportes de saturación",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Text(
             "Reporte manual, no en vivo: revisa la antigüedad antes de confiar en el nivel.",
             style = MaterialTheme.typography.bodySmall
@@ -550,7 +919,10 @@ private fun ListaEstacionesSaturacion(
 
                     Card(
                         onClick = { onSeleccionar(gasolinera.id) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -588,13 +960,18 @@ private fun DetalleSaturacionEstacion(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onVolver) { Text("←", style = MaterialTheme.typography.headlineSmall) }
-            Text(estacion?.nombre ?: "Estación", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                estacion?.nombre ?: "Estación",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
         }
 
         if (estacion == null) {
@@ -605,7 +982,12 @@ private fun DetalleSaturacionEstacion(
                 .sortedByDescending { it.fechaHora }
             val ultimo = reportes.firstOrNull()
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -635,7 +1017,12 @@ private fun DetalleSaturacionEstacion(
             }
 
             reportes.forEach { reporte ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -676,15 +1063,17 @@ private fun FormularioReporteSaturacion(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancelar) { Text("←", style = MaterialTheme.typography.headlineSmall) }
             Text(
                 "Nuevo reporte" + (estacion?.let { " · ${it.nombre}" } ?: ""),
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
             )
         }
 
@@ -899,11 +1288,17 @@ fun PantallaRecomendaciones(viewModel: GazoViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Recomendaciones", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Recomendaciones",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -935,14 +1330,28 @@ fun PantallaRecomendaciones(viewModel: GazoViewModel) {
             CampoNumerico(rendimientoTexto, { rendimientoTexto = it }, "Rendimiento (km/L)")
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Resultado", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Resultado",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
                 if (recomendacion != null) {
-                    Text(recomendacion.gasolinera.nombre, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        recomendacion.gasolinera.nombre,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
                     Text(recomendacion.explicacion)
                 } else {
                     Text("Datos insuficientes para esta recomendación.")

@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 
 sealed interface EstadoBusquedaInegi {
     data object Inicial : EstadoBusquedaInegi
@@ -150,18 +153,35 @@ class GazoViewModel(
     }
 
     /** Ruta en vivo con GPS: `iniciar`, `detener`, `otraRuta`, `elegirRuta` y `estado`. */
+    private val _errorUbicacion = MutableStateFlow<String?>(null)
+    val errorUbicacion: StateFlow<String?> = _errorUbicacion.asStateFlow()
+
+    private val ubicacionesCompartidas = proveedorUbicacion.ubicaciones()
+        .onStart {
+            _errorUbicacion.value = null
+        }
+        .catch { e ->
+            _errorUbicacion.value =
+                e.message ?: "No se pudo obtener la ubicación GPS."
+        }
+        .shareIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0),
+            replay = 1
+        )
+
     val seguimiento = SeguimientoEnVivo(
         scope = viewModelScope,
-        ubicaciones = proveedorUbicacion::ubicaciones,
+        ubicaciones = { ubicacionesCompartidas },
         trazar = repositorio::trazarRutas,
         marcarVisitada = { repositorio.marcarVisitada(it) }
     )
 
     /**
-     * Lecturas del GPS para la detección de carga (Fase 16); sigue emitiendo tras la llegada.
-     * Escucha solo mientras se colecta y lanza excepción sin permiso, sin GPS o sin señal.
+     * Lecturas GPS compartidas para seguimiento y detección de carga.
+     * Permanece activa mientras haya una pantalla suscrita.
      */
-    fun ubicaciones(): Flow<Ubicacion> = proveedorUbicacion.ubicaciones()
+    fun ubicaciones(): Flow<Ubicacion> = ubicacionesCompartidas
 
     fun gasolinera(id: Int) =
         repositorio.gasolinera(id)
