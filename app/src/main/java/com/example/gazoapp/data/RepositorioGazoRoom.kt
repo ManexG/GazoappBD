@@ -133,6 +133,10 @@ class RepositorioGazoRoom(
 
     // Favoritas y visitadas
 
+    override fun favoritas(): Flow<List<Gasolinera>> = gasolineras.observarFavoritas()
+
+    override fun visitadas(): Flow<List<Gasolinera>> = gasolineras.observarVisitadas()
+
     override suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Boolean =
         gasolineras.actualizarFavorita(id, esFavorita) > 0
 
@@ -220,6 +224,7 @@ class RepositorioGazoRoom(
                 precioPorLitro = precioPorLitro,
                 fecha = fecha
             )
+            gasolineras.marcarVisitada(gasolineraId, fecha)
             carga.copy(id = cargas.insertar(carga).toInt())
         }
     }

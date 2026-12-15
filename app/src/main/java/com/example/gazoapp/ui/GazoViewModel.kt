@@ -36,6 +36,20 @@ class GazoViewModel(
             emptyList()
         )
 
+    val favoritas = repositorio.favoritas()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    val visitadas = repositorio.visitadas()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
     val evaluaciones = repositorio.evaluaciones()
         .stateIn(
             viewModelScope,
@@ -196,6 +210,13 @@ class GazoViewModel(
     fun eliminarGasolinera(id: Int) =
         escribir(
             accion = { repositorio.eliminarGasolinera(id) },
+            resultadoValido = { it }
+        )
+
+
+    fun actualizarFavorita(id: Int, esFavorita: Boolean) =
+        escribir(
+            accion = { repositorio.actualizarFavorita(id, esFavorita) },
             resultadoValido = { it }
         )
 

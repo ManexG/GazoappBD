@@ -262,6 +262,40 @@ class RepositorioGazoRoomTest {
         assertEquals(1, repo.registrosPrecio().first().size)
     }
 
+    // Favoritas y visitadas
+
+    @Test
+    fun marcarYDesmarcarFavorita() = runTest {
+        val b = nuevaEstacion(nombre = "beta")!!
+        val a = nuevaEstacion(nombre = "Alfa")!!
+        nuevaEstacion(nombre = "Sin marca")
+
+        assertTrue(repo.actualizarFavorita(b.id, true))
+        assertTrue(repo.actualizarFavorita(a.id, true))
+        assertEquals(listOf("Alfa", "beta"), repo.favoritas().first().map { it.nombre })
+
+        repo.actualizarFavorita(a.id, false)
+        assertEquals(listOf("beta"), repo.favoritas().first().map { it.nombre })
+        assertFalse(repo.actualizarFavorita(999, true))
+    }
+
+    @Test
+    fun registrarCargaMarcaVisitadaSinRetrocederLaFecha() = runTest {
+        val primera = nuevaEstacion(nombre = "Primera")!!
+        val segunda = nuevaEstacion(nombre = "Segunda")!!
+        nuevaEstacion(nombre = "Sin visita")
+        assertTrue(repo.visitadas().first().isEmpty())
+
+        repo.agregarCargaCombustible(primera.id, TipoCombustible.REGULAR, 10.0, 23.5, fecha)
+        repo.agregarCargaCombustible(segunda.id, TipoCombustible.REGULAR, 10.0, 23.5, fecha.plusDays(1))
+        repo.agregarCargaCombustible(segunda.id, TipoCombustible.REGULAR, 10.0, 23.5, fecha.minusDays(5))
+
+        val visitadas = repo.visitadas().first()
+        assertEquals(listOf("Segunda", "Primera"), visitadas.map { it.nombre })
+        assertEquals(fecha.plusDays(1), visitadas.first().fechaUltimaVisita)
+        assertFalse(repo.marcarVisitada(999))
+    }
+
     // Los flujos reaccionan a las escrituras
 
     @Test

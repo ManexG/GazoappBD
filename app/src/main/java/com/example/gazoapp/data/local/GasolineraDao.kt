@@ -14,6 +14,12 @@ interface GasolineraDao {
     @Query("SELECT * FROM gasolinera ORDER BY id")
     fun observarTodas(): Flow<List<Gasolinera>>
 
+    @Query("SELECT * FROM gasolinera WHERE esFavorita = 1 ORDER BY nombre COLLATE NOCASE, id")
+    fun observarFavoritas(): Flow<List<Gasolinera>>
+
+    @Query("SELECT * FROM gasolinera WHERE visitada = 1 ORDER BY fechaUltimaVisita DESC, id")
+    fun observarVisitadas(): Flow<List<Gasolinera>>
+
     @Query("SELECT * FROM gasolinera WHERE id = :id")
     fun observar(id: Int): Flow<Gasolinera?>
 
@@ -26,7 +32,11 @@ interface GasolineraDao {
     @Query("UPDATE gasolinera SET esFavorita = :esFavorita WHERE id = :id")
     suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Int
 
-    @Query("UPDATE gasolinera SET visitada = 1, fechaUltimaVisita = :fechaHora WHERE id = :id")
+    // MAX: registrar una carga atrasada no debe retroceder la última visita.
+    @Query(
+        "UPDATE gasolinera SET visitada = 1, " +
+            "fechaUltimaVisita = MAX(COALESCE(fechaUltimaVisita, :fechaHora), :fechaHora) WHERE id = :id"
+    )
     suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime): Int
 
     @Insert

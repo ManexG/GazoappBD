@@ -16,6 +16,7 @@ import java.time.LocalDateTime
  * - Lecturas: `Flow` que emite de nuevo ante cualquier cambio en la tabla.
  * - Escrituras: `suspend`. Un dato inválido o una estación inexistente se
  *   informa con `null` / `false`; un fallo de la base de datos lanza excepción.
+ * - Registrar una carga marca la estación como visitada en la misma transacción.
  * - Alta y edición de estación guardan sus `RegistroPrecio` en una transacción.
  * - Eliminar una estación borra en cascada sus evaluaciones, reportes, cargas
  *   y registros de precio (lo garantiza la base de datos).
@@ -68,8 +69,15 @@ interface RepositorioGazo {
     /** Devuelve el id local; inserta la estación solo si su `idInegi` no existe. */
     suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int
 
-    // Favoritas y visitadas: `false` si la estación no existe.
+    // Favoritas y visitadas
 
+    /** Ordenadas por nombre. */
+    fun favoritas(): Flow<List<Gasolinera>>
+
+    /** La visita más reciente primero. */
+    fun visitadas(): Flow<List<Gasolinera>>
+
+    /** `false` si la estación no existe (igual que [marcarVisitada]). */
     suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Boolean
 
     suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime = LocalDateTime.now()): Boolean
