@@ -9,7 +9,6 @@ import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
-import com.example.gazoapp.data.DatosPrueba
 import com.example.gazoapp.model.CargaCombustible
 import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
@@ -58,17 +57,12 @@ abstract class GazoDatabase : RoomDatabase() {
             }
         }
 
-        /** Base de datos de la app: archivo en disco, con datos de prueba sembrados al crearse. */
+        /** Base de datos de la app: archivo en disco; arranca vacía. */
         fun crear(contexto: Context, nombre: String = NOMBRE): GazoDatabase =
             Room.databaseBuilder(contexto.applicationContext, GazoDatabase::class.java, nombre)
                 .addMigrations(MIGRACION_1_2)
                 .setDriver(AndroidSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addCallback(object : Callback() {
-                    override suspend fun onCreate(connection: SQLiteConnection) {
-                        DatosPrueba.sembrar(connection)
-                    }
-                })
                 .build()
     }
 }

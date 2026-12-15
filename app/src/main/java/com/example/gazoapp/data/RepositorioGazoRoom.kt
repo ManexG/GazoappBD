@@ -1,7 +1,9 @@
 package com.example.gazoapp.data
 
 import androidx.room3.withWriteTransaction
+import com.example.gazoapp.BuildConfig
 import com.example.gazoapp.data.local.GazoDatabase
+import com.example.gazoapp.data.remote.ClienteInegi
 import com.example.gazoapp.model.CargaCombustible
 import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
@@ -12,7 +14,10 @@ import com.example.gazoapp.model.TipoCombustible
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
-class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
+class RepositorioGazoRoom(
+    private val db: GazoDatabase,
+    private val inegi: ClienteInegi = ClienteInegi(BuildConfig.INEGI_TOKEN)
+) : RepositorioGazo {
 
     private val gasolineras = db.gasolineraDao()
     private val evaluaciones = db.evaluacionDao()
@@ -106,9 +111,8 @@ class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
 
     // INEGI (DENUE)
 
-    // shortcut: contrato sin cliente de red; se conecta en la Fase 10 con Retrofit.
     override suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi> =
-        throw UnsupportedOperationException("La búsqueda en INEGI todavía no está conectada.")
+        inegi.buscar(entidad)
 
     override suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int =
         db.withWriteTransaction {
