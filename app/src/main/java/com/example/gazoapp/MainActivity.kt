@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.gazoapp.data.location.ProveedorUbicacion
 import com.example.gazoapp.ui.GazoSmartApp
 import com.example.gazoapp.ui.GazoViewModel
 import com.example.gazoapp.ui.theme.GazoappTheme
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
                 if (modelClass.isAssignableFrom(GazoViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return GazoViewModel(aplicacion.repositorio) as T
+                    return GazoViewModel(aplicacion.repositorio, ProveedorUbicacion(aplicacion)) as T
                 }
 
                 throw IllegalArgumentException(

@@ -4,6 +4,8 @@ package com.example.gazoapp.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gazoapp.data.RepositorioGazo
+import com.example.gazoapp.data.location.ProveedorUbicacion
+import com.example.gazoapp.logic.SeguimientoEnVivo
 import com.example.gazoapp.model.ResultadoInegi
 import com.example.gazoapp.model.Ruta
 import com.example.gazoapp.model.TipoCombustible
@@ -33,7 +35,8 @@ sealed interface EstadoRuta {
 }
 
 class GazoViewModel(
-    private val repositorio: RepositorioGazo
+    private val repositorio: RepositorioGazo,
+    proveedorUbicacion: ProveedorUbicacion
 ) : ViewModel() {
 
 
@@ -144,6 +147,14 @@ class GazoViewModel(
         trabajoRuta?.cancel()
         _ruta.value = EstadoRuta.Inicial
     }
+
+    /** Ruta en vivo con GPS: `iniciar`, `detener`, `otraRuta`, `elegirRuta` y `estado`. */
+    val seguimiento = SeguimientoEnVivo(
+        scope = viewModelScope,
+        ubicaciones = proveedorUbicacion::ubicaciones,
+        trazar = repositorio::trazarRutas,
+        marcarVisitada = { repositorio.marcarVisitada(it) }
+    )
 
     fun gasolinera(id: Int) =
         repositorio.gasolinera(id)
