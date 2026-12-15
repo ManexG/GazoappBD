@@ -31,7 +31,8 @@ private val formateadorFechaMisCargas =
 @Composable
 fun PantallaMisCargas(
     viewModel: GazoViewModel,
-    gasolineraPreseleccionadaId: Int? = null
+    gasolineraPreseleccionadaId: Int? = null,
+    horaPreseleccionadaMs: Long? = null
 ) {
     val gasolineras by viewModel.gasolineras.collectAsStateWithLifecycle()
     val cargasActuales by viewModel.cargas.collectAsStateWithLifecycle()
@@ -288,7 +289,12 @@ fun PantallaMisCargas(
                                         gasolineraId = estacion.id,
                                         tipoCombustible = combustibleSeleccionado,
                                         litros = litros,
-                                        precioPorLitro = precio
+                                        precioPorLitro = precio,
+                                        fecha = horaPreseleccionadaMs?.let {
+                                            java.time.LocalDateTime.ofInstant(
+                                                java.time.Instant.ofEpochMilli(it), java.time.ZoneId.systemDefault()
+                                            )
+                                        } ?: java.time.LocalDateTime.now()
                                     )
 
                                     scope.launch {

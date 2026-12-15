@@ -37,7 +37,7 @@ fun PantallaMapa(
     viewModel: GazoViewModel,
     modifier: Modifier = Modifier,
     /** Recibe el id de la estación donde el usuario confirmó que cargó gasolina. */
-    onCargaConfirmada: (Int) -> Unit = {}
+    onCargaConfirmada: (estacionId: Int, entradaMs: Long) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
 
@@ -235,6 +235,9 @@ fun PantallaMapa(
     }
 
     // Dibujar la ruta activa.
+    // Fase 16: la detección solo funciona con la app en pantalla, así que no se apaga durante el seguimiento.
+    SideEffect { mapView.keepScreenOn = estadoSeguimiento !is EstadoSeguimiento.Inactivo }
+
     LaunchedEffect(estadoSeguimiento) {
         polilineas.forEach { mapView.overlays.remove(it) }
         polilineas.clear()
@@ -277,7 +280,7 @@ fun PantallaMapa(
             confirmButton = {
                 TextButton(onClick = {
                     cargaProbable = null
-                    onCargaConfirmada(carga.estacionId)
+                    onCargaConfirmada(carga.estacionId, carga.entradaMs)
                 }) { Text("Sí, registrar") }
             },
             dismissButton = { TextButton(onClick = { cargaProbable = null }) { Text("No") } }

@@ -37,6 +37,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
     var cargasPreseleccionId by remember {
         mutableStateOf<Int?>(null)
     }
+    // Hora de llegada a la estación detectada (Fase 16); null = ahora.
+    var cargasHoraMs by remember { mutableStateOf<Long?>(null) }
 
     var historialPreseleccionId by remember {
         mutableStateOf<Int?>(null)
@@ -101,6 +103,7 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
                         onClick = {
                             if (pantalla == Pantalla.MIS_CARGAS) {
                                 cargasPreseleccionId = null
+                                cargasHoraMs = null
                             }
 
                             if (pantalla == Pantalla.HISTORIAL_PRECIOS) {
@@ -224,8 +227,9 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
                         Pantalla.MAPA -> PantallaMapa(
                             viewModel = viewModel,
-                            onCargaConfirmada = { id ->
+                            onCargaConfirmada = { id, entradaMs ->
                                 cargasPreseleccionId = id
+                                cargasHoraMs = entradaMs
                                 abrirPantalla(Pantalla.MIS_CARGAS)
                             }
                         )
@@ -266,7 +270,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
                         Pantalla.MIS_CARGAS -> PantallaMisCargas(
                             viewModel = viewModel,
-                            gasolineraPreseleccionadaId = cargasPreseleccionId
+                            gasolineraPreseleccionadaId = cargasPreseleccionId,
+                            horaPreseleccionadaMs = cargasHoraMs
                         )
 
                         Pantalla.HISTORIAL_PRECIOS -> PantallaHistorialPrecios(
@@ -327,6 +332,7 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
                                     onVerCargas = { idEstacion ->
                                         cargasPreseleccionId = idEstacion
+                                        cargasHoraMs = null
                                         abrirPantalla(Pantalla.MIS_CARGAS)
                                     },
 
