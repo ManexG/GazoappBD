@@ -68,6 +68,9 @@ interface RepositorioGazo {
      */
     suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi>
 
+    /** Guarda en Room las gasolineras de INEGI a [metros] del punto; devuelve cuántas encontró. */
+    suspend fun guardarCercanas(lat: Double, lon: Double, metros: Int): Int
+
     /** Devuelve el id local; inserta la estación solo si su `idInegi` no existe. */
     suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int
 

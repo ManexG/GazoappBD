@@ -67,4 +67,26 @@ class ClienteInegiTest {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { cliente.buscar("33") } }
         assertEquals(0, servidor.requestCount)
     }
+
+    @Test
+    fun cercanasArmaLaRutaYDescartaNegociosQueNoSonGasolineras() {
+        servidor.enqueue(
+            MockResponse().setBody(
+                """[{"Id":"1","Nombre":"GAS UNO","Clase_actividad":"Comercio al por menor de gasolina y diésel"},
+                   {"Id":"2","Nombre":"TALLER GASOLINA","Clase_actividad":"Reparación mecánica en general"}]"""
+            )
+        )
+
+        val resultados = runBlocking { cliente.cercanas(20.06, -102.72, 5000) }
+
+        assertEquals(listOf("1"), resultados.map { it.idInegi })
+        assertEquals("/Buscar/gasolina/20.06,-102.72/5000/token-prueba", servidor.takeRequest().path)
+    }
+
+    @Test
+    fun cercanasRechazaBusquedasInvalidasSinConsultar() {
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { cliente.cercanas(91.0, 0.0, 100) } }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { cliente.cercanas(20.0, -102.0, 5001) } }
+        assertEquals(0, servidor.requestCount)
+    }
 }

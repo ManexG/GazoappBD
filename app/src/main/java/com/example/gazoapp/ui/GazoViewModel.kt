@@ -125,6 +125,23 @@ class GazoViewModel(
         }
     }
 
+    private val _errorCercanas = MutableStateFlow<String?>(null)
+    val errorCercanas: StateFlow<String?> = _errorCercanas.asStateFlow()
+
+    /** Trae de INEGI las estaciones cercanas; al guardarse en Room, el mapa las pinta solo. */
+    fun buscarCercanas(centro: Ubicacion, metros: Int = 5000) {
+        viewModelScope.launch {
+            _errorCercanas.value = try {
+                repositorio.guardarCercanas(centro.latitud, centro.longitud, metros)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: "No se pudieron buscar estaciones cercanas."
+            }
+        }
+    }
+
     /** [alTerminar] recibe el id local para navegar al Detalle. */
     fun seleccionarInegi(resultado: ResultadoInegi, alTerminar: (Int) -> Unit) =
         escribir(accion = { alTerminar(repositorio.obtenerOCrearDesdeInegi(resultado)) })

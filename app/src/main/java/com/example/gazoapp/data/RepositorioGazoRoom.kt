@@ -118,6 +118,9 @@ class RepositorioGazoRoom(
     override suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi> =
         inegi.buscar(entidad)
 
+    override suspend fun guardarCercanas(lat: Double, lon: Double, metros: Int): Int =
+        inegi.cercanas(lat, lon, metros).onEach { obtenerOCrearDesdeInegi(it) }.size
+
     override suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int =
         db.withWriteTransaction {
             gasolineras.buscarPorIdInegi(resultado.idInegi)?.id

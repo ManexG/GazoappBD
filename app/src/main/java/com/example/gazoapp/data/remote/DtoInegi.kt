@@ -15,7 +15,8 @@ data class DtoInegi(
     /** "LOCALIDAD,Municipio,ENTIDAD" */
     @SerializedName("Ubicacion") val ubicacion: String? = null,
     @SerializedName("Latitud") val latitud: String? = null,
-    @SerializedName("Longitud") val longitud: String? = null
+    @SerializedName("Longitud") val longitud: String? = null,
+    @SerializedName("Clase_actividad") val claseActividad: String? = null
 ) {
     /** `null` si no trae id o nombre: sin ellos no se puede guardar. */
     fun aResultado(): ResultadoInegi? {

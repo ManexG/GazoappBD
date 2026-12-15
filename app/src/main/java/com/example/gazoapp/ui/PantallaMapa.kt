@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -20,6 +21,7 @@ import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.Ubicacion
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -39,6 +41,7 @@ fun PantallaMapa(
     val gasolineras by viewModel.gasolineras.collectAsState()
     val errorUbicacion by viewModel.errorUbicacion.collectAsState()
     val estadoSeguimiento by viewModel.seguimiento.estado.collectAsState()
+    val errorCercanas by viewModel.errorCercanas.collectAsState()
 
     var tienePermiso by remember {
         mutableStateOf(
@@ -53,6 +56,8 @@ fun PantallaMapa(
     var horaLectura by remember { mutableStateOf<String?>(null) }
     var precisionLectura by remember { mutableStateOf<Float?>(null) }
     var estacionSeleccionada by remember { mutableStateOf<Gasolinera?>(null) }
+    // La primera vez que hay estaciones con ubicación, la cámara las encuadra.
+    var enfocado by remember { mutableStateOf(false) }
 
     val solicitarPermiso = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -71,6 +76,9 @@ fun PantallaMapa(
             )
         }
     }
+
+    val conUbicacion = gasolineras.count { it.activa && it.latitud != null && it.longitud != null }
+    val sinUbicacion = gasolineras.count { it.activa && (it.latitud == null || it.longitud == null) }
 
     val mapView = remember {
         MapView(context).apply {
@@ -164,6 +172,14 @@ fun PantallaMapa(
             }
         }
 
+        if (!enfocado && marcadoresGasolineras.isNotEmpty()) {
+            enfocado = true
+            if (mapView.isLayoutOccurred) mapView.enfocar(marcadoresGasolineras.values.map { it.position })
+            else mapView.addOnFirstLayoutListener { _, _, _, _, _ ->
+                mapView.enfocar(marcadoresGasolineras.values.map { it.position })
+            }
+        }
+
         mapView.invalidate()
     }
 
@@ -192,10 +208,13 @@ fun PantallaMapa(
                 marcadorGps.position = punto
 
                 if (centrarPrimeraLectura) {
-                    mapView.controller.animateTo(punto)
-                    mapView.controller.setZoom(17.0)
-                    centrarPrimeraLectura = false
+                    viewModel.buscarCercanas(lectura)
+                    if (!enfocado) {
+                        mapView.controller.animateTo(punto)
+                        mapView.controller.setZoom(17.0)
+                    }
                 }
+                centrarPrimeraLectura = false
 
                 mapView.invalidate()
             }
@@ -268,7 +287,8 @@ fun PantallaMapa(
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
-                        text = "⛽ ${marcadoresGasolineras.size} estaciones",
+                        text = "⛽ $conUbicacion estaciones" +
+                            if (sinUbicacion > 0) " · $sinUbicacion sin ubicación" else "",
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.labelLarge
@@ -299,19 +319,24 @@ fun PantallaMapa(
                 !tienePermiso -> Text(
                     "Se necesita permiso de ubicación precisa para mostrar tu posición.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1
                 )
                 errorUbicacion != null -> Text(
                     "GPS: $errorUbicacion",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1
                 )
-                ultimaUbicacion != null -> Text(
-                    "Última lectura: ${horaLectura ?: "—"} · Precisión: ${
-                        precisionLectura?.let { "%.1f m".format(it) } ?: "No disponible"
-                    }",
+                else -> Text(
+                    if (ultimaUbicacion != null)
+                        "Última lectura: ${horaLectura ?: "—"} · Precisión: ${
+                            precisionLectura?.let { "%.1f m".format(it) } ?: "No disponible"
+                        }"
+                    else "Esperando lectura…",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
@@ -322,12 +347,48 @@ fun PantallaMapa(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .clipToBounds()
         ) {
             AndroidView(
                 factory = { mapView },
                 modifier = Modifier.fillMaxSize(),
                 update = { it.onResume() }
             )
+
+            Column(
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopEnd)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(
+                    enabled = ultimaUbicacion != null,
+                    onClick = {
+                        ultimaUbicacion?.let {
+                            mapView.controller.animateTo(GeoPoint(it.latitud, it.longitud))
+                            mapView.controller.setZoom(16.0)
+                        }
+                    }
+                ) { Text("📍 Mi ubicación") }
+                FilledTonalButton(
+                    enabled = marcadoresGasolineras.isNotEmpty(),
+                    onClick = { mapView.enfocar(marcadoresGasolineras.values.map { it.position }) }
+                ) { Text("⛽ Ver estaciones") }
+                FilledTonalButton(
+                    enabled = ultimaUbicacion != null,
+                    onClick = { ultimaUbicacion?.let { viewModel.buscarCercanas(it) } }
+                ) { Text("🔎 Buscar cercanas") }
+                errorCercanas?.let {
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
+                        Text(
+                            it,
+                            modifier = Modifier.padding(8.dp).widthIn(max = 220.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
 
             Column(
                 modifier = Modifier
@@ -480,5 +541,15 @@ fun PantallaMapa(
                 }
             }
         }
+    }
+}
+
+/** Encuadra todos los puntos; con uno solo, lo centra con un zoom de calle. */
+private fun MapView.enfocar(puntos: List<GeoPoint>) {
+    if (puntos.size == 1) {
+        controller.setZoom(15.0)
+        controller.setCenter(puntos.first())
+    } else if (puntos.isNotEmpty()) {
+        zoomToBoundingBox(BoundingBox.fromGeoPoints(puntos), true, 120)
     }
 }

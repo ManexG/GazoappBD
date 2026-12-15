@@ -96,6 +96,9 @@ Las gasolineras reales de INEGI se consultan al vuelo y **no se guardan en Room 
 - [ ] `buscarEnInegi(entidad)` (solo lectura) y `obtenerOCrearDesdeInegi(resultado)` (inserta una sola vez por `idInegi`, dentro de una transacción).
 - [ ] Pantalla "Buscar en INEGI": selector de entidad, resultados, tap → navega al Detalle (crea la fila si no existía).
 - [ ] Tests: mapeo DTO, cliente con `MockWebServer`, `obtenerOCrearDesdeInegi` no duplica.
+- [x] **Anexo – búsqueda por cercanía:** `ClienteInegi.cercanas(lat, lon, metros)` sobre `Buscar/gasolina/{lat},{lon}/{metros}/{token}` (máx. 5000 m). Palabra clave elegida tras comparar 9 candidatas contra la clase SCIAN en CDMX y Monterrey: `gasolina` recupera el 100 % (`gasolinera` solo 1/15 y 7/26); se descartan los resultados cuya `Clase_actividad` no contiene "gasolina" (campo nuevo en `DtoInegi`). Se reutiliza el mismo parseo y manejo de errores que la búsqueda por entidad.
+- [x] **Anexo – `RepositorioGazo.guardarCercanas(lat, lon, metros)`:** consulta y guarda con `obtenerOCrearDesdeInegi` (sin duplicar). **Excepción consciente a la regla de esta fase** ("no se guardan por aparecer en una búsqueda"): las cercanas sí se persisten para que el mapa, el seguimiento y el Detalle funcionen sin un segundo camino de datos. Contrapartida: la base crece con cada zona consultada.
+- [ ] Test pendiente del anexo: `cercanas` con `MockWebServer` (filtro por clase, rango de coordenadas y radio).
 
 ### Fase 11 – Mapa con OpenStreetMap (1.5 días)
 
@@ -105,6 +108,8 @@ Las gasolineras reales de INEGI se consultan al vuelo y **no se guardan en Room 
 - [ ] Filtros Favoritas/Visitadas (mismos del Catálogo, Fase 14/15).
 - [ ] Tocar un pin navega al Detalle.
 - [ ] Prueba instrumentada: la pantalla no truena sin gasolineras con coordenadas.
+- [x] **Anexo – estaciones cercanas en el mapa:** `GazoViewModel.buscarCercanas(ubicacion)` (+ `errorCercanas`) se dispara con la primera lectura GPS válida y con el botón "🔎 Buscar cercanas"; los resultados se pintan con los marcadores existentes y los errores se muestran junto a los botones del mapa.
+- [x] **Anexo – corrección visual del encabezado:** el mapa se desplazaba y tapaba el texto superior porque el encabezado cambiaba de altura con cada lectura GPS. La línea de estado ahora siempre existe ("Esperando lectura…" antes de la primera), va en una sola línea (`maxLines = 1`) y el contenedor del mapa usa `clipToBounds()`.
 
 ### Fase 12 – Trazo de rutas con OpenRouteService (1.5 días)
 
@@ -180,6 +185,7 @@ Fases 8 y 9 (pulido y entregables de Etapa 1) quedan pendientes pero sin bloquea
 | Pérdida de datos al cambiar el esquema (Fase 10/14/15 comparten la migración 1→2) | Una sola migración no destructiva con las seis columnas nuevas; probada antes de repartir trabajo |
 | Cuota de INEGI/ORS agotada o token inválido | Manejo explícito del error, mensaje claro, sin reintentos automáticos |
 | App sin internet al usar INEGI/mapa/rutas | Cada pantalla distingue su propio estado de error de red; Room sigue funcionando sin conexión |
+| La búsqueda por palabra clave del DENUE deja estaciones fuera | Palabra `gasolina` + filtro por clase de actividad (validado en CDMX y Monterrey); si en zonas rurales faltan resultados, reducir el radio o ajustar la palabra |
 | Estación de INEGI duplicada al reincorporarla | `idInegi` único + `obtenerOCrearDesdeInegi` busca antes de insertar |
 | Permiso de ubicación denegado o GPS apagado | Mensaje específico por estado, nunca un crash; el resto de la app no depende del GPS |
 | Tile server de OSM bloquea peticiones | *User agent* configurado en osmdroid; válido para uso académico |
@@ -190,4 +196,4 @@ Fases 8 y 9 (pulido y entregables de Etapa 1) quedan pendientes pero sin bloquea
 
 ## Trazabilidad requisitos → fase
 
-RF-01 a RF-12 (CRUD, filtros, precios, evaluaciones, saturación, calculadora, recomendaciones, panel) → Etapa 1 (F1–F7) · Gasolineras reales (INEGI) → F10 · Mapa → F11 · Rutas reales → F12 · GPS y seguimiento en vivo → F13 · Favoritos → F14 · Gasolineras visitadas → F15 · Ruta alterna dinámica → F13 · Detección de carga → F16 · Mis cargas / Historial de precios → F1+F2+F6 (Etapa 1, vigentes)
+RF-01 a RF-12 (CRUD, filtros, precios, evaluaciones, saturación, calculadora, recomendaciones, panel) → Etapa 1 (F1–F7) · Gasolineras reales (INEGI) → F10 · Mapa → F11 · Rutas reales → F12 · GPS y seguimiento en vivo → F13 · Favoritos → F14 · Gasolineras visitadas → F15 · Ruta alterna dinámica → F13 · Detección de carga → F16 · Estaciones cercanas a mi ubicación → F10/F11 (anexos) · Mis cargas / Historial de precios → F1+F2+F6 (Etapa 1, vigentes)

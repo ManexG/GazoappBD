@@ -74,6 +74,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
     ModalNavigationDrawer(
         drawerState = estadoMenu,
+        // En el mapa el deslizamiento lateral se usa para mover el mapa; el menú abre con ☰.
+        gesturesEnabled = pantallaActual != Pantalla.MAPA || estadoMenu.isOpen,
 
         drawerContent = {
 
