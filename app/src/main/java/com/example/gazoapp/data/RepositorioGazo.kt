@@ -4,6 +4,7 @@ import com.example.gazoapp.model.CargaCombustible
 import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.RegistroPrecio
+import com.example.gazoapp.model.ResultadoInegi
 import com.example.gazoapp.model.ReporteSaturacion
 import com.example.gazoapp.model.TipoCombustible
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,23 @@ interface RepositorioGazo {
     ): Boolean
 
     suspend fun eliminarGasolinera(id: Int): Boolean
+
+    // INEGI (DENUE)
+
+    /**
+     * Consulta sin guardar nada en Room. [entidad] es la clave INEGI de dos
+     * dígitos ("01".."32"). Lanza excepción si la consulta falla.
+     */
+    suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi>
+
+    /** Devuelve el id local; inserta la estación solo si su `idInegi` no existe. */
+    suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int
+
+    // Favoritas y visitadas: `false` si la estación no existe.
+
+    suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Boolean
+
+    suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime = LocalDateTime.now()): Boolean
 
     // Evaluaciones de servicio
 

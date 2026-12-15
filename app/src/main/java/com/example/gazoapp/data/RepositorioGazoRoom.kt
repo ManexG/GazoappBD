@@ -6,6 +6,7 @@ import com.example.gazoapp.model.CargaCombustible
 import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.RegistroPrecio
+import com.example.gazoapp.model.ResultadoInegi
 import com.example.gazoapp.model.ReporteSaturacion
 import com.example.gazoapp.model.TipoCombustible
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +103,37 @@ class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
 
     override suspend fun eliminarGasolinera(id: Int): Boolean =
         gasolineras.eliminar(id) > 0
+
+    // INEGI (DENUE)
+
+    // shortcut: contrato sin cliente de red; se conecta en la Fase 10 con Retrofit.
+    override suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi> =
+        throw UnsupportedOperationException("La búsqueda en INEGI todavía no está conectada.")
+
+    override suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int =
+        db.withWriteTransaction {
+            gasolineras.buscarPorIdInegi(resultado.idInegi)?.id
+                // INEGI no trae precios ni distancia de desvío: no aplica la validación del alta manual.
+                ?: gasolineras.insertar(
+                    Gasolinera(
+                        nombre = resultado.nombre,
+                        direccion = resultado.direccion,
+                        municipio = resultado.municipio,
+                        distanciaDesvioIdaKm = 0.0,
+                        idInegi = resultado.idInegi,
+                        latitud = resultado.latitud,
+                        longitud = resultado.longitud
+                    )
+                ).toInt()
+        }
+
+    // Favoritas y visitadas
+
+    override suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Boolean =
+        gasolineras.actualizarFavorita(id, esFavorita) > 0
+
+    override suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime): Boolean =
+        gasolineras.marcarVisitada(id, fechaHora) > 0
 
     // Evaluaciones de servicio
 

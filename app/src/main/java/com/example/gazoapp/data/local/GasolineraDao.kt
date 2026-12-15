@@ -6,6 +6,7 @@ import androidx.room3.Query
 import androidx.room3.Update
 import com.example.gazoapp.model.Gasolinera
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDateTime
 
 @Dao
 interface GasolineraDao {
@@ -18,6 +19,15 @@ interface GasolineraDao {
 
     @Query("SELECT * FROM gasolinera WHERE id = :id")
     suspend fun buscar(id: Int): Gasolinera?
+
+    @Query("SELECT * FROM gasolinera WHERE idInegi = :idInegi")
+    suspend fun buscarPorIdInegi(idInegi: String): Gasolinera?
+
+    @Query("UPDATE gasolinera SET esFavorita = :esFavorita WHERE id = :id")
+    suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Int
+
+    @Query("UPDATE gasolinera SET visitada = 1, fechaUltimaVisita = :fechaHora WHERE id = :id")
+    suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime): Int
 
     @Insert
     suspend fun insertar(gasolinera: Gasolinera): Long

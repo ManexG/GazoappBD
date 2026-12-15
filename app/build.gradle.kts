@@ -35,6 +35,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // La prueba de migración crea la base v1 a partir del esquema exportado.
+    sourceSets {
+        getByName("androidTest").assets.directories.add("schemas")
+    }
 }
 
 ksp {

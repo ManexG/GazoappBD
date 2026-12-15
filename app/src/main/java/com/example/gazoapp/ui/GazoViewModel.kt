@@ -4,7 +4,9 @@ package com.example.gazoapp.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gazoapp.data.RepositorioGazo
+import com.example.gazoapp.model.ResultadoInegi
 import com.example.gazoapp.model.TipoCombustible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,6 +15,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+
+sealed interface EstadoBusquedaInegi {
+    data object Inicial : EstadoBusquedaInegi
+    data object Cargando : EstadoBusquedaInegi
+    data class Exito(val resultados: List<ResultadoInegi>) : EstadoBusquedaInegi
+    data class Error(val mensaje: String) : EstadoBusquedaInegi
+}
 
 class GazoViewModel(
     private val repositorio: RepositorioGazo
@@ -67,6 +76,28 @@ class GazoViewModel(
     }
 
 
+
+    private val _busquedaInegi = MutableStateFlow<EstadoBusquedaInegi>(EstadoBusquedaInegi.Inicial)
+    val busquedaInegi: StateFlow<EstadoBusquedaInegi> = _busquedaInegi.asStateFlow()
+    private var trabajoBusqueda: Job? = null
+
+    fun buscarEnInegi(entidad: String) {
+        trabajoBusqueda?.cancel()
+        _busquedaInegi.value = EstadoBusquedaInegi.Cargando
+        trabajoBusqueda = viewModelScope.launch {
+            _busquedaInegi.value = try {
+                EstadoBusquedaInegi.Exito(repositorio.buscarEnInegi(entidad))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                EstadoBusquedaInegi.Error(e.message ?: "No se pudo consultar INEGI.")
+            }
+        }
+    }
+
+    /** [alTerminar] recibe el id local para navegar al Detalle. */
+    fun seleccionarInegi(resultado: ResultadoInegi, alTerminar: (Int) -> Unit) =
+        escribir(accion = { alTerminar(repositorio.obtenerOCrearDesdeInegi(resultado)) })
 
     fun gasolinera(id: Int) =
         repositorio.gasolinera(id)
