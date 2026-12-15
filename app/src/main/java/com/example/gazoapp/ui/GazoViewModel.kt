@@ -12,6 +12,7 @@ import com.example.gazoapp.model.TipoCombustible
 import com.example.gazoapp.model.Ubicacion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,7 @@ sealed interface EstadoRuta {
 
 class GazoViewModel(
     private val repositorio: RepositorioGazo,
-    proveedorUbicacion: ProveedorUbicacion
+    private val proveedorUbicacion: ProveedorUbicacion
 ) : ViewModel() {
 
 
@@ -155,6 +156,12 @@ class GazoViewModel(
         trazar = repositorio::trazarRutas,
         marcarVisitada = { repositorio.marcarVisitada(it) }
     )
+
+    /**
+     * Lecturas del GPS para la detección de carga (Fase 16); sigue emitiendo tras la llegada.
+     * Escucha solo mientras se colecta y lanza excepción sin permiso, sin GPS o sin señal.
+     */
+    fun ubicaciones(): Flow<Ubicacion> = proveedorUbicacion.ubicaciones()
 
     fun gasolinera(id: Int) =
         repositorio.gasolinera(id)
