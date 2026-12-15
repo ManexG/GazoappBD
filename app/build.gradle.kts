@@ -28,6 +28,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "INEGI_TOKEN", "\"${propiedadesLocales.getProperty("inegi.token", "")}\"")
+        buildConfigField("String", "ORS_TOKEN", "\"${propiedadesLocales.getProperty("ors.token", "")}\"")
     }
 
     buildTypes {

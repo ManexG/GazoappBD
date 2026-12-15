@@ -5,8 +5,10 @@ import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.RegistroPrecio
 import com.example.gazoapp.model.ResultadoInegi
+import com.example.gazoapp.model.Ruta
 import com.example.gazoapp.model.ReporteSaturacion
 import com.example.gazoapp.model.TipoCombustible
+import com.example.gazoapp.model.Ubicacion
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
@@ -68,6 +70,15 @@ interface RepositorioGazo {
 
     /** Devuelve el id local; inserta la estación solo si su `idInegi` no existe. */
     suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int
+
+    // Rutas (OpenRouteService)
+
+    /** No toca Room. Devuelve al menos una ruta; lanza excepción si la consulta falla. */
+    suspend fun trazarRutas(
+        origen: Ubicacion,
+        destino: Ubicacion,
+        alternativas: Boolean = false
+    ): List<Ruta>
 
     // Favoritas y visitadas
 

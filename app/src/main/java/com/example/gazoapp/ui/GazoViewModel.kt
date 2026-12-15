@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gazoapp.data.RepositorioGazo
 import com.example.gazoapp.model.ResultadoInegi
+import com.example.gazoapp.model.Ruta
 import com.example.gazoapp.model.TipoCombustible
+import com.example.gazoapp.model.Ubicacion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,13 @@ sealed interface EstadoBusquedaInegi {
     data object Cargando : EstadoBusquedaInegi
     data class Exito(val resultados: List<ResultadoInegi>) : EstadoBusquedaInegi
     data class Error(val mensaje: String) : EstadoBusquedaInegi
+}
+
+sealed interface EstadoRuta {
+    data object Inicial : EstadoRuta
+    data object Cargando : EstadoRuta
+    data class Exito(val rutas: List<Ruta>) : EstadoRuta
+    data class Error(val mensaje: String) : EstadoRuta
 }
 
 class GazoViewModel(
@@ -112,6 +121,29 @@ class GazoViewModel(
     /** [alTerminar] recibe el id local para navegar al Detalle. */
     fun seleccionarInegi(resultado: ResultadoInegi, alTerminar: (Int) -> Unit) =
         escribir(accion = { alTerminar(repositorio.obtenerOCrearDesdeInegi(resultado)) })
+
+    private val _ruta = MutableStateFlow<EstadoRuta>(EstadoRuta.Inicial)
+    val ruta: StateFlow<EstadoRuta> = _ruta.asStateFlow()
+    private var trabajoRuta: Job? = null
+
+    fun trazarRutas(origen: Ubicacion, destino: Ubicacion, alternativas: Boolean = false) {
+        trabajoRuta?.cancel()
+        _ruta.value = EstadoRuta.Cargando
+        trabajoRuta = viewModelScope.launch {
+            _ruta.value = try {
+                EstadoRuta.Exito(repositorio.trazarRutas(origen, destino, alternativas))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                EstadoRuta.Error(e.message ?: "No se pudo trazar la ruta.")
+            }
+        }
+    }
+
+    fun limpiarRuta() {
+        trabajoRuta?.cancel()
+        _ruta.value = EstadoRuta.Inicial
+    }
 
     fun gasolinera(id: Int) =
         repositorio.gasolinera(id)
