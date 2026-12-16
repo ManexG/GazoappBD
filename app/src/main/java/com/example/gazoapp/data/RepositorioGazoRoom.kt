@@ -1,17 +1,27 @@
 package com.example.gazoapp.data
 
 import androidx.room3.withWriteTransaction
+import com.example.gazoapp.BuildConfig
 import com.example.gazoapp.data.local.GazoDatabase
+import com.example.gazoapp.data.remote.ClienteInegi
+import com.example.gazoapp.data.remote.ClienteOrs
 import com.example.gazoapp.model.CargaCombustible
 import com.example.gazoapp.model.Evaluacion
 import com.example.gazoapp.model.Gasolinera
 import com.example.gazoapp.model.RegistroPrecio
+import com.example.gazoapp.model.ResultadoInegi
+import com.example.gazoapp.model.Ruta
 import com.example.gazoapp.model.ReporteSaturacion
 import com.example.gazoapp.model.TipoCombustible
+import com.example.gazoapp.model.Ubicacion
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
-class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
+class RepositorioGazoRoom(
+    private val db: GazoDatabase,
+    private val inegi: ClienteInegi = ClienteInegi(BuildConfig.INEGI_TOKEN),
+    private val ors: ClienteOrs = ClienteOrs(BuildConfig.ORS_TOKEN)
+) : RepositorioGazo {
 
     private val gasolineras = db.gasolineraDao()
     private val evaluaciones = db.evaluacionDao()
@@ -103,6 +113,51 @@ class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
     override suspend fun eliminarGasolinera(id: Int): Boolean =
         gasolineras.eliminar(id) > 0
 
+    // INEGI (DENUE)
+
+    override suspend fun buscarEnInegi(entidad: String): List<ResultadoInegi> =
+        inegi.buscar(entidad)
+
+    override suspend fun guardarCercanas(lat: Double, lon: Double, metros: Int): Int =
+        inegi.cercanas(lat, lon, metros).onEach { obtenerOCrearDesdeInegi(it) }.size
+
+    override suspend fun obtenerOCrearDesdeInegi(resultado: ResultadoInegi): Int =
+        db.withWriteTransaction {
+            gasolineras.buscarPorIdInegi(resultado.idInegi)?.id
+                // INEGI no trae precios ni distancia de desvío: no aplica la validación del alta manual.
+                ?: gasolineras.insertar(
+                    Gasolinera(
+                        nombre = resultado.nombre,
+                        direccion = resultado.direccion,
+                        municipio = resultado.municipio,
+                        distanciaDesvioIdaKm = 0.0,
+                        idInegi = resultado.idInegi,
+                        latitud = resultado.latitud,
+                        longitud = resultado.longitud
+                    )
+                ).toInt()
+        }
+
+    // Rutas
+
+    override suspend fun trazarRutas(
+        origen: Ubicacion,
+        destino: Ubicacion,
+        alternativas: Boolean
+    ): List<Ruta> = ors.trazar(origen, destino, alternativas)
+
+    // Favoritas y visitadas
+
+    override fun favoritas(): Flow<List<Gasolinera>> = gasolineras.observarFavoritas()
+
+    override fun visitadas(): Flow<List<Gasolinera>> = gasolineras.observarVisitadas()
+
+    override suspend fun actualizarFavorita(id: Int, esFavorita: Boolean): Boolean =
+        gasolineras.actualizarFavorita(id, esFavorita) > 0
+
+    override suspend fun marcarVisitada(id: Int, fechaHora: LocalDateTime): Boolean =
+        gasolineras.marcarVisitada(id, fechaHora) > 0
+
     // Evaluaciones de servicio
 
     override fun evaluaciones(): Flow<List<Evaluacion>> = evaluaciones.observarTodas()
@@ -184,6 +239,7 @@ class RepositorioGazoRoom(private val db: GazoDatabase) : RepositorioGazo {
                 precioPorLitro = precioPorLitro,
                 fecha = fecha
             )
+            gasolineras.marcarVisitada(gasolineraId, fecha)
             carga.copy(id = cargas.insertar(carga).toInt())
         }
     }

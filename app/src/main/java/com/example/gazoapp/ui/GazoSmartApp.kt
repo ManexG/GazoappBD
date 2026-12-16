@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.example.gazoapp.model.ResultadoInegi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,11 +28,17 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
         mutableStateOf<Int?>(null)
     }
 
+    var detalleInegi by remember {
+        mutableStateOf<ResultadoInegi?>(null)
+    }
+
     // esta es para la estación preseleccionada al entrar a Mis cargas / Historial de precios
 
     var cargasPreseleccionId by remember {
         mutableStateOf<Int?>(null)
     }
+    // Hora de llegada a la estación detectada (Fase 16); null = ahora.
+    var cargasHoraMs by remember { mutableStateOf<Long?>(null) }
 
     var historialPreseleccionId by remember {
         mutableStateOf<Int?>(null)
@@ -56,6 +63,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
     val opciones = listOf(
         Pantalla.INICIO,
         Pantalla.CATALOGO,
+        Pantalla.MAPA,
+        Pantalla.BUSCAR_INEGI,
         Pantalla.COMPARADOR,
         Pantalla.SERVICIO,
         Pantalla.SATURACION,
@@ -67,6 +76,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
     ModalNavigationDrawer(
         drawerState = estadoMenu,
+        // En el mapa el deslizamiento lateral se usa para mover el mapa; el menú abre con ☰.
+        gesturesEnabled = pantallaActual != Pantalla.MAPA || estadoMenu.isOpen,
 
         drawerContent = {
 
@@ -92,6 +103,7 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
                         onClick = {
                             if (pantalla == Pantalla.MIS_CARGAS) {
                                 cargasPreseleccionId = null
+                                cargasHoraMs = null
                             }
 
                             if (pantalla == Pantalla.HISTORIAL_PRECIOS) {
@@ -141,30 +153,39 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
             },
 
             // con este podemos agregar la gasolinera
-            floatingActionButton = {
+            bottomBar = {
 
                 if (pantallaActual == Pantalla.CATALOGO) {
 
-                    ExtendedFloatingActionButton(
-
-                        onClick = {
-                            gasolineraEditarId = null
-                            gasolineraDetalleId = null
-
-                            abrirPantalla(Pantalla.FORMULARIO)
-                        },
-
-                        text = {
-                            Text("Agregar gasolinera")
-                        },
-
-                        icon = {
-                            Text(
-                                "+",
-                                style = MaterialTheme.typography.headlineSmall
+                    Surface(
+                        tonalElevation = 4.dp,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            ExtendedFloatingActionButton(
+                                onClick = {
+                                    gasolineraEditarId = null
+                                    gasolineraDetalleId = null
+                                    abrirPantalla(Pantalla.FORMULARIO)
+                                },
+                                text = {
+                                    Text("Agregar gasolinera")
+                                },
+                                icon = {
+                                    Text(
+                                        "+",
+                                        style = MaterialTheme.typography.headlineSmall
+                                    )
+                                }
                             )
                         }
-                    )
+                    }
                 }
             }
 
@@ -204,6 +225,39 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
                             )
                         }
 
+                        Pantalla.MAPA -> PantallaMapa(
+                            viewModel = viewModel,
+                            onCargaConfirmada = { id, entradaMs ->
+                                cargasPreseleccionId = id
+                                cargasHoraMs = entradaMs
+                                abrirPantalla(Pantalla.MIS_CARGAS)
+                            }
+                        )
+
+                        Pantalla.BUSCAR_INEGI -> BuscarInegi(
+                            viewModel = viewModel,
+                            onVerDetalle = { resultado ->
+                                viewModel.seleccionarInegi(resultado) { idLocal ->
+                                    detalleInegi = resultado
+                                    gasolineraDetalleId = idLocal
+                                    abrirPantalla(Pantalla.DETALLE_INEGI)
+                                }
+                            }
+                        )
+
+                        Pantalla.DETALLE_INEGI -> {
+                            val detalle = detalleInegi
+
+                            if (detalle != null) {
+                                PantallaDetalleInegi(
+                                    resultado = detalle,
+                                    onRegresar = {
+                                        abrirPantalla(Pantalla.BUSCAR_INEGI)
+                                    }
+                                )
+                            }
+                        }
+
                         Pantalla.COMPARADOR -> PantallaComparador(viewModel)
 
                         Pantalla.SERVICIO -> PantallaServicio(viewModel)
@@ -216,7 +270,8 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
                         Pantalla.MIS_CARGAS -> PantallaMisCargas(
                             viewModel = viewModel,
-                            gasolineraPreseleccionadaId = cargasPreseleccionId
+                            gasolineraPreseleccionadaId = cargasPreseleccionId,
+                            horaPreseleccionadaMs = cargasHoraMs
                         )
 
                         Pantalla.HISTORIAL_PRECIOS -> PantallaHistorialPrecios(
@@ -277,6 +332,7 @@ fun GazoSmartApp(viewModel: GazoViewModel) {
 
                                     onVerCargas = { idEstacion ->
                                         cargasPreseleccionId = idEstacion
+                                        cargasHoraMs = null
                                         abrirPantalla(Pantalla.MIS_CARGAS)
                                     },
 
