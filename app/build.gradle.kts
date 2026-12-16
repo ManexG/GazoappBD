@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.osmdroid.android)
     implementation(libs.androidx.room3.runtime)
     implementation(libs.androidx.sqlite.framework)
+    implementation("androidx.compose.material:material-icons-extended")
     ksp(libs.androidx.room3.compiler)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
